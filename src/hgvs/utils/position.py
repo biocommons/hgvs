@@ -7,7 +7,8 @@ from hgvs.exceptions import HGVSInvalidVariantError
 def _get_known_outer_positions(var):
     position = var
     if not isinstance(
-        var, hgvs.location.Interval | hgvs.location.SimplePosition | hgvs.location.BaseOffsetPosition
+        var,
+        hgvs.location.Interval | hgvs.location.SimplePosition | hgvs.location.BaseOffsetPosition,
     ):
         position = None if var.posedit is None else var.posedit.pos
     start = end = position
@@ -17,7 +18,8 @@ def _get_known_outer_positions(var):
         end = end.end
     for name, bound in (("start", start), ("end", end)):
         if bound is None or bound.base is None:
-            raise HGVSInvalidVariantError(f"The outer confidence {name} position has no known base")
+            msg = f"The outer confidence {name} position has no known base"
+            raise HGVSInvalidVariantError(msg)
     if isinstance(start, hgvs.location.AAPosition) and isinstance(end, hgvs.location.AAPosition):
         return start.base, end.base
     return start, end

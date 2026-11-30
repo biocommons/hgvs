@@ -20,6 +20,9 @@ def test_strict_get_start_end_rejects_unknown_outer_bounds(parser, unknown_start
     expected = (10, 25) if unknown_start else (5, 20)
     assert tuple(bound.base for bound in get_start_end(variant)) == expected
     assert tuple(bound.base for bound in get_start_end(variant, outer_confidence=False)) == (10, 20)
+    assert tuple(
+        bound.base for bound in get_start_end(variant, outer_confidence=False, strict=True)
+    ) == (10, 20)
     bound = "start" if unknown_start else "end"
     with pytest.raises(HGVSInvalidVariantError, match=f"outer confidence {bound}"):
         get_start_end(variant, strict=True)
