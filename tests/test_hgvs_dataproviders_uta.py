@@ -21,8 +21,9 @@ from support import CACHE
 @pytest.fixture(scope="module", autouse=True)
 def uta_timeouts():
     """Bound PostgreSQL connection attempts and statements in these tests."""
-    options = f"{os.environ.get('PGOPTIONS', '')} -c statement_timeout=30000".strip()
-    with patch.dict(os.environ, PGCONNECT_TIMEOUT="10", PGOPTIONS=options):
+    with patch.dict(os.environ):
+        os.environ.setdefault("PGCONNECT_TIMEOUT", "10")
+        os.environ.setdefault("PGOPTIONS", "-c statement_timeout=30000")
         yield
 
 
