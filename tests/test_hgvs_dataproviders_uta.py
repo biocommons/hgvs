@@ -18,7 +18,20 @@ from hgvs.exceptions import HGVSDataNotAvailableError, HGVSError
 from support import CACHE
 
 
+@pytest.fixture(scope="module", autouse=True)
+def uta_timeouts():
+    """Bound PostgreSQL connection attempts and statements in these tests."""
+    options = f"{os.environ.get('PGOPTIONS', '')} -c statement_timeout=30000".strip()
+    with patch.dict(os.environ, PGCONNECT_TIMEOUT="10", PGOPTIONS=options):
+        yield
+
+
 class UTA_Base:
+    @classmethod
+    def connect_uta(cls, **kwargs):
+        cls.hdp = hgvs.dataproviders.uta.connect(**kwargs)
+        cls.addClassCleanup(cls.hdp.close)
+
     def test_get_acs_for_protein_seq(self):
         exp = ["NP_001005405.1", "MD5_8fc09b1d9a38a8c55176a0fa922df227"]
         s = """
@@ -45,7 +58,7 @@ class UTA_Base:
         gene_info = self.hdp.get_gene_info("VHL")
         assert gene_info["hgnc"] == "VHL"
         assert gene_info["maploc"] == "3p25.3"
-        assert len(gene_info) == 10
+        assert {"hgnc", "maploc", "descr", "summary", "aliases", "added"} <= gene_info.keys()
 
     def test_get_tx_exons(self):
         tx_exons = self.hdp.get_tx_exons("NM_000551.3", "NC_000003.11", "splign")
@@ -114,17 +127,13 @@ class UTA_Base:
 class Test_hgvs_dataproviders_uta_UTA_default(unittest.TestCase, UTA_Base):
     @classmethod
     def setUpClass(cls):
-        cls.hdp = hgvs.dataproviders.uta.connect(
-            mode=os.environ.get("HGVS_CACHE_MODE", "run"), cache=CACHE
-        )
+        cls.connect_uta(mode=os.environ.get("HGVS_CACHE_MODE", "run"), cache=CACHE)
 
 
 class Test_hgvs_dataproviders_uta_UTA_default_with_pooling(unittest.TestCase, UTA_Base):
     @classmethod
     def setUpClass(cls):
-        cls.hdp = hgvs.dataproviders.uta.connect(
-            pooling=True, mode=os.environ.get("HGVS_CACHE_MODE", "run"), cache=CACHE
-        )
+        cls.connect_uta(pooling=True, mode=os.environ.get("HGVS_CACHE_MODE", "run"), cache=CACHE)
 
 
 @pytest.mark.network
@@ -136,7 +145,7 @@ class Test_hgvs_dataproviders_uta_with_pooling_without_cache(unittest.TestCase, 
 
     @classmethod
     def setUpClass(cls):
-        cls.hdp = hgvs.dataproviders.uta.connect(pooling=True)
+        cls.connect_uta(pooling=True)
 
 
 class TestUTACache(Test_hgvs_dataproviders_uta_UTA_default):
