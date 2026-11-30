@@ -1,10 +1,30 @@
 """Shared position handling functions for HGVS."""
 
 import hgvs.location
+from hgvs.exceptions import HGVSInvalidVariantError
+
+
+def _get_known_outer_positions(var):
+    position = var
+    if not isinstance(
+        var, hgvs.location.Interval | hgvs.location.SimplePosition | hgvs.location.BaseOffsetPosition
+    ):
+        position = None if var.posedit is None else var.posedit.pos
+    start = end = position
+    while isinstance(start, hgvs.location.Interval):
+        start = start.start
+    while isinstance(end, hgvs.location.Interval):
+        end = end.end
+    for name, bound in (("start", start), ("end", end)):
+        if bound is None or bound.base is None:
+            raise HGVSInvalidVariantError(f"The outer confidence {name} position has no known base")
+    if isinstance(start, hgvs.location.AAPosition) and isinstance(end, hgvs.location.AAPosition):
+        return start.base, end.base
+    return start, end
 
 
 def get_start_end(
-    var, outer_confidence=True
+    var, outer_confidence=True, *, strict: bool = False
 ) -> tuple[
     hgvs.location.SimplePosition | hgvs.location.BaseOffsetPosition,
     hgvs.location.SimplePosition | hgvs.location.BaseOffsetPosition,
@@ -18,18 +38,19 @@ def get_start_end(
     By default we return the outer confidence positions. However, if that position
     does not have a base, we return the inner confidence positions.
 
-    TODO: add a new optional parameter that allows to define the strictness of the returned positions.
-    The current behavior is more alike to an "auto" mode, since we might fall back to the inner confidence positions
-    if the outer confidence positions do not have a base. A potential "strict" mode would only return the outer confidence positions,
-    and raise an error if the outer confidence positions do not have a base.
-
     Args:
         var: A variant object with posedit.pos attribute, or an Interval object
         outer_confidence: If True, return the outer confidence positions, otherwise return the inner confidence positions
+        strict: When outer_confidence is True, require a known base for each outer position.
+
+    Raises:
+        HGVSInvalidVariantError: A strict outer position has no known base.
 
     Returns:
         tuple: (start_position, end_position) where positions can be SimplePosition or BaseOffsetPosition
     """
+    if strict and outer_confidence:
+        return _get_known_outer_positions(var)
 
     # Handle Interval objects directly
     if isinstance(var, hgvs.location.Interval):
