@@ -10,6 +10,7 @@ from hgvs.dataproviders.models import (
     TranscriptInfo,
     TranscriptMappingOption,
     TranscriptRegionAlignment,
+    TranscriptSimilarity,
 )
 
 TX_INFO_DICT = {
@@ -102,6 +103,20 @@ class V4Provider(Interface):
             "aliases": "AT1,ATA,ATC",
         }
 
+    def get_similar_transcripts(self, tx_ac):
+        self.calls.append(("get_similar_transcripts", tx_ac))
+        return [
+            {
+                "tx_ac1": tx_ac,
+                "tx_ac2": "ENST00000278616",
+                "hgnc_eq": True,
+                "cds_eq": True,
+                "es_fp_eq": False,
+                "cds_es_fp_eq": True,
+                "cds_exon_lengths_fp_eq": True,
+            }
+        ]
+
     def data_version(self):
         return "fake"
 
@@ -124,9 +139,6 @@ class V4Provider(Interface):
         return "NP_000042.3"
 
     def get_seq(self, ac, start_i=None, end_i=None):
-        raise NotImplementedError
-
-    def get_similar_transcripts(self, tx_ac):
         raise NotImplementedError
 
 
@@ -203,6 +215,15 @@ def test_bridge_converts_dict_gene_info_to_model():
 def test_bridge_passes_through_unknown_gene():
     hdp = Interface.from_v4(V4Provider(dict(TX_INFO_DICT)))
     assert hdp.get_gene_info("NOTAGENE") is None
+
+
+def test_bridge_converts_dict_similar_transcripts_to_models():
+    provider = V4Provider(dict(TX_INFO_DICT))
+    hdp = Interface.from_v4(provider)
+    assert hdp.get_similar_transcripts("NM_000051.3") == [
+        TranscriptSimilarity("NM_000051.3", "ENST00000278616", True, True, False, True, True)
+    ]
+    assert provider.calls == [("get_similar_transcripts", "NM_000051.3")]
 
 
 def test_bridge_rejects_dict_with_unknown_keys():

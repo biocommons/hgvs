@@ -18,6 +18,7 @@ from hgvs.dataproviders.models import (
     TranscriptExon,
     TranscriptMappingOption,
     TranscriptRegionAlignment,
+    TranscriptSimilarity,
 )
 from hgvs.exceptions import HGVSDataNotAvailableError, HGVSError
 from support import CACHE
@@ -140,6 +141,21 @@ class UTA_Base:
                 "NM_000551.3", "NC_000003.11", 1, "splign", 10183318, 10193744
             )
         ]
+
+    def test_get_similar_transcripts_returns_models(self):
+        row = {
+            "tx_ac1": "NM_001285829.1",
+            "tx_ac2": "ENST00000498907",
+            "hgnc_eq": True,
+            "cds_eq": False,
+            "es_fp_eq": True,
+            "cds_es_fp_eq": False,
+            "cds_exon_lengths_fp_eq": False,
+        }
+        # the test cache holds no get_similar_transcripts entries: bypass it
+        with patch.object(self.hdp, "_fetchall", return_value=[row]):
+            similar = self.hdp.get_similar_transcripts.__wrapped__("NM_001285829.1")
+        assert similar == [TranscriptSimilarity(**row)]
 
     def test_get_tx_mapping_options_invalid(self):
         tx_info_options = self.hdp.get_tx_mapping_options("NM_999999.9")

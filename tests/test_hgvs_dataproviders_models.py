@@ -11,6 +11,7 @@ from hgvs.dataproviders.models import (
     TranscriptInfo,
     TranscriptMappingOption,
     TranscriptRegionAlignment,
+    TranscriptSimilarity,
 )
 
 
@@ -115,3 +116,18 @@ def test_gene_info_is_frozen_and_pickles():
     with pytest.raises(AttributeError):
         gene_info.hgnc = "ATM"
     assert pickle.loads(pickle.dumps(gene_info)) == gene_info  # noqa: S301 - trusted, built above
+
+
+def test_transcript_similarity_is_frozen_and_pickles():
+    sim = TranscriptSimilarity(
+        tx_ac1="NM_001285829.1",
+        tx_ac2="ENST00000498907",
+        hgnc_eq=True,
+        cds_eq=False,
+        es_fp_eq=True,
+        cds_es_fp_eq=False,
+        cds_exon_lengths_fp_eq=False,
+    )
+    with pytest.raises(AttributeError):
+        sim.cds_eq = True
+    assert pickle.loads(pickle.dumps(sim)) == sim  # noqa: S301 - trusted, built above

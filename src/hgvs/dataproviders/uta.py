@@ -30,6 +30,7 @@ from .models import (
     TranscriptInfo,
     TranscriptMappingOption,
     TranscriptRegionAlignment,
+    TranscriptSimilarity,
 )
 from .seqfetcher import SeqFetcher
 
@@ -185,7 +186,7 @@ class UTABase(Interface):
             where ac=?
             """,
         "tx_similar": """
-            select *
+            select tx_ac1, tx_ac2, hgnc_eq, cds_eq, es_fp_eq, cds_es_fp_eq, cds_exon_lengths_fp_eq
             from tx_similarity_v
             where tx_ac1 = ?
             """,
@@ -504,25 +505,26 @@ class UTABase(Interface):
             for row in rows
         ]
 
-    def get_similar_transcripts(self, tx_ac):
+    def get_similar_transcripts(self, tx_ac: str) -> list[TranscriptSimilarity]:
         """Return a list of transcripts that are similar to the given
         transcript, with relevant similarity criteria.
 
         >> sim_tx = hdp.get_similar_transcripts('NM_001285829.1')
-        >> dict(sim_tx[0])
-        { 'cds_eq': False,
-        'cds_es_fp_eq': False,
-        'es_fp_eq': True,
-        'tx_ac1': 'NM_001285829.1',
-        'tx_ac2': 'ENST00000498907' }
+        >> sim_tx[0]
+        TranscriptSimilarity(tx_ac1='NM_001285829.1', tx_ac2='ENST00000498907',
+                             hgnc_eq=True, cds_eq=False, es_fp_eq=True,
+                             cds_es_fp_eq=False, cds_exon_lengths_fp_eq=False)
 
         where:
 
+        * hgnc_eq means that the transcripts have the same HGNC gene symbol
         * cds_eq means that the CDS sequences are identical
         * es_fp_eq means that the full exon structures are identical
           (i.e., incl. UTR)
         * cds_es_fp_eq means that the cds-clipped portions of the exon
           structures are identical (i.e., ecluding. UTR)
+        * cds_exon_lengths_fp_eq means that the cds-clipped exon lengths
+          are identical
         * Hint: "es" = "exon set", "fp" = "fingerprint", "eq" = "equal"
 
         "exon structure" refers to the start and end coordinates on a
@@ -534,7 +536,18 @@ class UTABase(Interface):
         """
 
         rows = self._fetchall(self._queries["tx_similar"], [tx_ac])
-        return rows
+        return [
+            TranscriptSimilarity(
+                tx_ac1=row["tx_ac1"],
+                tx_ac2=row["tx_ac2"],
+                hgnc_eq=row["hgnc_eq"],
+                cds_eq=row["cds_eq"],
+                es_fp_eq=row["es_fp_eq"],
+                cds_es_fp_eq=row["cds_es_fp_eq"],
+                cds_exon_lengths_fp_eq=row["cds_exon_lengths_fp_eq"],
+            )
+            for row in rows
+        ]
 
     def get_pro_ac_for_tx_ac(self, tx_ac):
         """Return the (single) associated protein accession for a given transcript

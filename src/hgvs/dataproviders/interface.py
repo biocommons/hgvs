@@ -16,6 +16,7 @@ from .models import (
     TranscriptInfo,
     TranscriptMappingOption,
     TranscriptRegionAlignment,
+    TranscriptSimilarity,
 )
 
 _logger = logging.getLogger(__name__)
@@ -180,7 +181,7 @@ class Interface(metaclass=abc.ABCMeta):
         pass
 
     @abc.abstractmethod
-    def get_similar_transcripts(self, tx_ac):
+    def get_similar_transcripts(self, tx_ac: str) -> list[TranscriptSimilarity]:
         pass
 
     @abc.abstractmethod
@@ -251,9 +252,6 @@ class _V4Bridge(Interface):
     def get_seq(self, ac, start_i=None, end_i=None):
         return self._provider.get_seq(ac, start_i, end_i)
 
-    def get_similar_transcripts(self, tx_ac):
-        return self._provider.get_similar_transcripts(tx_ac)
-
     # -- changed contract: dict results become models ------------------------
 
     def get_tx_info(self, tx_ac: str, alt_ac: str, alt_aln_method: str) -> TranscriptInfo:
@@ -284,6 +282,9 @@ class _V4Bridge(Interface):
         if row is None:
             return None
         return GeneInfo(**row)
+
+    def get_similar_transcripts(self, tx_ac: str) -> list[TranscriptSimilarity]:
+        return [TranscriptSimilarity(**r) for r in self._provider.get_similar_transcripts(tx_ac)]
 
 
 # <LICENSE>

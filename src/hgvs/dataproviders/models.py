@@ -151,6 +151,32 @@ class TranscriptExon:
     cigar: str
 
 
+@dataclass(frozen=True, slots=True)
+class TranscriptSimilarity:
+    """How a transcript compares with another transcript.
+
+    "es" is exon structure (exon start and end coordinates on a reference
+    sequence) and "fp" is fingerprint.
+
+    :param tx_ac1: the transcript compared from
+    :param tx_ac2: the transcript compared to
+    :param hgnc_eq: the transcripts have the same HGNC gene symbol
+    :param cds_eq: the CDS sequences are identical
+    :param es_fp_eq: the full exon structures, including UTRs, are identical
+    :param cds_es_fp_eq: the CDS-clipped exon structures, excluding UTRs,
+        are identical
+    :param cds_exon_lengths_fp_eq: the CDS-clipped exon lengths are identical
+    """
+
+    tx_ac1: str
+    tx_ac2: str
+    hgnc_eq: bool | None
+    cds_eq: bool | None
+    es_fp_eq: bool | None
+    cds_es_fp_eq: bool | None
+    cds_exon_lengths_fp_eq: bool | None
+
+
 # <LICENSE>
 # Copyright 2018 HGVS Contributors (https://github.com/biocommons/hgvs)
 #
