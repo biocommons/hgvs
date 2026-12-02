@@ -187,7 +187,7 @@ class Interface(metaclass=abc.ABCMeta):
         pass
 
     @abc.abstractmethod
-    def get_tx_for_gene(self, gene):
+    def get_tx_for_gene(self, gene: str) -> list[TranscriptInfo]:
         pass
 
     @abc.abstractmethod
@@ -256,9 +256,6 @@ class _V4Bridge(Interface):
     def get_similar_transcripts(self, tx_ac):
         return self._provider.get_similar_transcripts(tx_ac)
 
-    def get_tx_for_gene(self, gene):
-        return self._provider.get_tx_for_gene(gene)
-
     # -- changed contract: dict results become models ------------------------
 
     def get_tx_info(self, tx_ac: str, alt_ac: str, alt_aln_method: str) -> TranscriptInfo:
@@ -279,6 +276,9 @@ class _V4Bridge(Interface):
     def get_tx_exons(self, tx_ac: str, alt_ac: str, alt_aln_method: str) -> list[TranscriptExon]:
         rows = self._provider.get_tx_exons(tx_ac, alt_ac, alt_aln_method)
         return [TranscriptExon(**r) for r in rows]
+
+    def get_tx_for_gene(self, gene: str) -> list[TranscriptInfo]:
+        return [TranscriptInfo(**r) for r in self._provider.get_tx_for_gene(gene)]
 
 
 # <LICENSE>

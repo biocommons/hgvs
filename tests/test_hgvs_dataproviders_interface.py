@@ -85,6 +85,10 @@ class V4Provider(Interface):
             }
         ]
 
+    def get_tx_for_gene(self, gene):
+        self.calls.append(("get_tx_for_gene", gene))
+        return [dict(TX_INFO_DICT)]
+
     def data_version(self):
         return "fake"
 
@@ -113,9 +117,6 @@ class V4Provider(Interface):
         raise NotImplementedError
 
     def get_similar_transcripts(self, tx_ac):
-        raise NotImplementedError
-
-    def get_tx_for_gene(self, gene):
         raise NotImplementedError
 
 
@@ -167,6 +168,13 @@ def test_bridge_converts_dict_tx_exons_to_models():
     hdp = Interface.from_v4(provider)
     assert hdp.get_tx_exons(*TX_INFO_ARGS) == [TranscriptExon(**TX_EXON_DICT)]
     assert provider.calls == [("get_tx_exons", *TX_INFO_ARGS)]
+
+
+def test_bridge_converts_dict_tx_for_gene_to_models():
+    provider = V4Provider(dict(TX_INFO_DICT))
+    hdp = Interface.from_v4(provider)
+    assert hdp.get_tx_for_gene("ATM") == [TX_INFO]
+    assert provider.calls == [("get_tx_for_gene", "ATM")]
 
 
 def test_bridge_rejects_dict_with_unknown_keys():

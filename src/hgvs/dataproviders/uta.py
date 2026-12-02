@@ -323,14 +323,25 @@ class UTABase(Interface):
             raise HGVSDataNotAvailableError(msg)
         return exons
 
-    def get_tx_for_gene(self, gene):
+    def get_tx_for_gene(self, gene: str) -> list[TranscriptInfo]:
         """
         return transcript info records for supplied gene, in order of decreasing length
 
         :param gene: HGNC gene name
         :type gene: str
         """
-        return self._fetchall(self._queries["tx_for_gene"], [gene])
+        rows = self._fetchall(self._queries["tx_for_gene"], [gene])
+        return [
+            TranscriptInfo(
+                tx_ac=row["tx_ac"],
+                alt_ac=row["alt_ac"],
+                alt_aln_method=row["alt_aln_method"],
+                cds_start_i=row["cds_start_i"],
+                cds_end_i=row["cds_end_i"],
+                hgnc=row["hgnc"],
+            )
+            for row in rows
+        ]
 
     def get_tx_for_region(
         self, alt_ac: str, alt_aln_method: str, start_i: int, end_i: int
