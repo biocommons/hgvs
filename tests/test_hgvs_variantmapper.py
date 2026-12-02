@@ -60,6 +60,23 @@ class Test_VariantMapper_Exceptions(unittest.TestCase):
                 var_p = self.vm.c_to_p(self.hp.parse_hgvs_variant(hgvs_c))
                 assert str(var_p) == expected
 
+    def test_c_to_p_frameshift_with_stop_in_place_is_not_fs(self):
+        """A frame-shifting edit that changes residues but rebuilds the stop codon at
+        the reference position leaves the C-terminus intact, so it is described by
+        its changed residues rather than as ``fs`` (#960)."""
+        cases = [
+            ("NM_206933.4:c.15604_15608delinsTTTT", "NP_996816.3:p.(Leu5202Phe)"),
+            ("NM_000206.3:c.1098_1099insCGTGAAA", "NP_000197.1:p.(Pro367Arg)"),
+            ("NM_000206.3:c.1094_1100dup", "NP_000197.1:p.(Glu368_Thr369delinsLysAla)"),
+            ("NM_005356.5:c.1526_*1delinsACTG", "NP_005347.3:p.(Pro509His)"),
+            # control: the stop moves, so this remains a frameshift
+            ("NM_206933.4:c.15604del", "NP_996816.3:p.(Leu5202CysfsTer31)"),
+        ]
+        for hgvs_c, expected in cases:
+            with self.subTest(hgvs_c=hgvs_c):
+                var_p = self.vm.c_to_p(self.hp.parse_hgvs_variant(hgvs_c))
+                assert str(var_p) == expected
+
     def test_gcrp_invalid_input_type(self):
         hgvs_g = "NC_000007.13:g.36561662C>T"
         hgvs_c = "NM_001637.3:c.1582G>A"
