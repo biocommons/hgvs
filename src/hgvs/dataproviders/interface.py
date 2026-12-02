@@ -59,6 +59,33 @@ class Interface(metaclass=abc.ABCMeta):
 
         >>> hdp = Interface.from_v4(legacy_provider)  # doctest: +SKIP
 
+        Methods converted, with the model each dict (or each dict of a
+        list) becomes, from :mod:`hgvs.dataproviders.models`:
+
+        ===========================  =============================
+        method                       returns
+        ===========================  =============================
+        ``get_gene_info``            ``GeneInfo`` or ``None``
+        ``get_similar_transcripts``  list of ``TranscriptSimilarity``
+        ``get_tx_exons``             list of ``TranscriptExon``
+        ``get_tx_for_gene``          list of ``TranscriptInfo``
+        ``get_tx_for_region``        list of ``TranscriptRegionAlignment``
+        ``get_tx_identity_info``     ``TranscriptIdentityInfo``
+        ``get_tx_info``              ``TranscriptInfo``
+        ``get_tx_mapping_options``   list of ``TranscriptMappingOption``
+        ===========================  =============================
+
+        ``data_version``, ``schema_version``, ``get_acs_for_protein_seq``,
+        ``get_assembly_map``, ``get_pro_ac_for_tx_ac`` and ``get_seq``
+        return plain values and are delegated unchanged.
+
+        Conversion is strict: each dict must have exactly the model's
+        fields, and a missing or extra key raises ``TypeError``.  A
+        provider that returns whole UTA rows (``select *``) must narrow
+        them to the model's fields first.  Field values keep their
+        version 4 types.  ``get_gene_info`` returns ``None`` for an
+        unknown gene, as version 4 did.
+
         Caching, schema checking and any extra attributes (``url``,
         ``seqfetcher``, ...) remain those of the wrapped provider.
         """
