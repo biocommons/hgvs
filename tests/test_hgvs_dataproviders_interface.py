@@ -4,6 +4,7 @@ import pytest
 
 from hgvs.dataproviders.interface import Interface
 from hgvs.dataproviders.models import (
+    TranscriptExon,
     TranscriptIdentityInfo,
     TranscriptInfo,
     TranscriptMappingOption,
@@ -20,6 +21,19 @@ TX_INFO_DICT = {
 }
 TX_INFO = TranscriptInfo(**TX_INFO_DICT)
 TX_INFO_ARGS = ("NM_000051.3", "AC_000143.1", "splign")
+
+TX_EXON_DICT = {
+    "tx_ac": "NM_000051.3",
+    "alt_ac": "AC_000143.1",
+    "alt_aln_method": "splign",
+    "alt_strand": 1,
+    "ord": 0,
+    "tx_start_i": 0,
+    "tx_end_i": 451,
+    "alt_start_i": 3972,
+    "alt_end_i": 4423,
+    "cigar": "451=",
+}
 
 TX_IDENTITY_INFO_DICT = {
     "tx_ac": "NM_199425.2",
@@ -79,7 +93,7 @@ class V4Provider(Interface):
 
     def get_tx_exons(self, tx_ac, alt_ac, alt_aln_method):
         self.calls.append(("get_tx_exons", tx_ac, alt_ac, alt_aln_method))
-        return [{"tx_ac": tx_ac, "alt_ac": alt_ac, "alt_aln_method": alt_aln_method}]
+        return [dict(TX_EXON_DICT)]
 
     # the remaining abstract methods are not exercised here
     def get_acs_for_protein_seq(self, seq):
@@ -92,7 +106,8 @@ class V4Provider(Interface):
         raise NotImplementedError
 
     def get_pro_ac_for_tx_ac(self, tx_ac):
-        raise NotImplementedError
+        self.calls.append(("get_pro_ac_for_tx_ac", tx_ac))
+        return "NP_000042.3"
 
     def get_seq(self, ac, start_i=None, end_i=None):
         raise NotImplementedError
@@ -147,6 +162,13 @@ def test_bridge_converts_dict_tx_for_region_to_models():
     assert provider.calls == [("get_tx_for_region", *args)]
 
 
+def test_bridge_converts_dict_tx_exons_to_models():
+    provider = V4Provider(dict(TX_INFO_DICT))
+    hdp = Interface.from_v4(provider)
+    assert hdp.get_tx_exons(*TX_INFO_ARGS) == [TranscriptExon(**TX_EXON_DICT)]
+    assert provider.calls == [("get_tx_exons", *TX_INFO_ARGS)]
+
+
 def test_bridge_rejects_dict_with_unknown_keys():
     hdp = Interface.from_v4(V4Provider({**TX_INFO_DICT, "bogus": 1}))
     with pytest.raises(TypeError, match="bogus"):
@@ -156,7 +178,8 @@ def test_bridge_rejects_dict_with_unknown_keys():
 def test_bridge_delegates_unchanged_methods_as_is():
     provider = V4Provider(dict(TX_INFO_DICT))
     hdp = Interface.from_v4(provider)
-    assert hdp.get_tx_exons(*TX_INFO_ARGS) == provider.get_tx_exons(*TX_INFO_ARGS)
+    assert hdp.get_pro_ac_for_tx_ac("NM_000051.3") == "NP_000042.3"
+    assert provider.calls == [("get_pro_ac_for_tx_ac", "NM_000051.3")]
     assert hdp.schema_version() == "1.1"
     assert hdp.data_version() == "fake"
 

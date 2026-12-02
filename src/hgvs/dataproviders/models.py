@@ -99,6 +99,37 @@ class TranscriptRegionAlignment:
     end_i: int
 
 
+@dataclass(frozen=True, slots=True)
+class TranscriptExon:
+    """One exon of a transcript aligned to a reference sequence.
+
+    :param tx_ac: transcript accession with version (e.g., ``NM_199425.2``)
+    :param alt_ac: accession of the reference sequence the transcript is
+        aligned to (e.g., ``NC_000020.10``)
+    :param alt_aln_method: alignment method (e.g., ``splign``, ``blat``)
+    :param alt_strand: strand of the alignment on the reference
+        sequence, ``1`` or ``-1``
+    :param ord: 0-based position of the exon in transcript order
+    :param tx_start_i: exon start on the transcript
+    :param tx_end_i: exon end on the transcript
+    :param alt_start_i: exon start on the reference sequence
+    :param alt_end_i: exon end on the reference sequence
+    :param cigar: CIGAR string of the exon alignment, in reference
+        sequence order
+    """
+
+    tx_ac: str
+    alt_ac: str
+    alt_aln_method: str
+    alt_strand: int
+    ord: int
+    tx_start_i: int
+    tx_end_i: int
+    alt_start_i: int
+    alt_end_i: int
+    cigar: str
+
+
 # <LICENSE>
 # Copyright 2018 HGVS Contributors (https://github.com/biocommons/hgvs)
 #

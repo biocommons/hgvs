@@ -10,6 +10,7 @@ import hgvs
 from ..decorators.lru_cache import LEARN, RUN, VERIFY, lru_cache
 from ..utils.PersistentDict import PersistentDict
 from .models import (
+    TranscriptExon,
     TranscriptIdentityInfo,
     TranscriptInfo,
     TranscriptMappingOption,
@@ -182,7 +183,7 @@ class Interface(metaclass=abc.ABCMeta):
         pass
 
     @abc.abstractmethod
-    def get_tx_exons(self, tx_ac, alt_ac, alt_aln_method):
+    def get_tx_exons(self, tx_ac: str, alt_ac: str, alt_aln_method: str) -> list[TranscriptExon]:
         pass
 
     @abc.abstractmethod
@@ -255,9 +256,6 @@ class _V4Bridge(Interface):
     def get_similar_transcripts(self, tx_ac):
         return self._provider.get_similar_transcripts(tx_ac)
 
-    def get_tx_exons(self, tx_ac, alt_ac, alt_aln_method):
-        return self._provider.get_tx_exons(tx_ac, alt_ac, alt_aln_method)
-
     def get_tx_for_gene(self, gene):
         return self._provider.get_tx_for_gene(gene)
 
@@ -277,6 +275,10 @@ class _V4Bridge(Interface):
     ) -> list[TranscriptRegionAlignment]:
         rows = self._provider.get_tx_for_region(alt_ac, alt_aln_method, start_i, end_i)
         return [TranscriptRegionAlignment(**r) for r in rows]
+
+    def get_tx_exons(self, tx_ac: str, alt_ac: str, alt_aln_method: str) -> list[TranscriptExon]:
+        rows = self._provider.get_tx_exons(tx_ac, alt_ac, alt_aln_method)
+        return [TranscriptExon(**r) for r in rows]
 
 
 # <LICENSE>

@@ -24,6 +24,7 @@ import hgvs
 from ..dataproviders.interface import Interface
 from ..exceptions import HGVSDataNotAvailableError, HGVSError
 from .models import (
+    TranscriptExon,
     TranscriptIdentityInfo,
     TranscriptInfo,
     TranscriptMappingOption,
@@ -142,7 +143,8 @@ class UTABase(Interface):
         # built_tx_cigar says it expects exons in transcript order,
         # but tx_exons isn't do that (on the - strand).
         "tx_exons": """
-            select *
+            select tx_ac, alt_ac, alt_aln_method, alt_strand, ord,
+                tx_start_i, tx_end_i, alt_start_i, alt_end_i, cigar
             from tx_exon_aln_v
             where tx_ac=? and alt_ac=? and alt_aln_method=?
             order by alt_start_i
@@ -266,9 +268,9 @@ class UTABase(Interface):
         """
         return self._fetchone(self._queries["gene_info"], [gene])
 
-    def get_tx_exons(self, tx_ac, alt_ac, alt_aln_method):
+    def get_tx_exons(self, tx_ac: str, alt_ac: str, alt_aln_method: str) -> list[TranscriptExon]:
         """
-        return transcript exon info for supplied accession (tx_ac, alt_ac, alt_aln_method), or None if not found
+        return transcript exons for supplied accession (tx_ac, alt_ac, alt_aln_method), in reference sequence order
 
         :param tx_ac: transcript accession with version (e.g., 'NM_000051.3')
         :type tx_ac: str
@@ -283,29 +285,11 @@ class UTABase(Interface):
         # len(tx_exons)
         3
 
-        tx_exons have the following attributes::
-
-            {
-                'tes_exon_set_id' : 98390
-                'aes_exon_set_id' : 298679
-                'tx_ac'           : 'NM_199425.2'
-                'alt_ac'          : 'NC_000020.10'
-                'alt_strand'      : -1
-                'alt_aln_method'  : 'splign'
-                'ord'             : 2
-                'tx_exon_id'      : 936834
-                'alt_exon_id'     : 2999028
-                'tx_start_i'      : 786
-                'tx_end_i'        : 1196
-                'alt_start_i'     : 25059178
-                'alt_end_i'       : 25059588
-                'cigar'           : '410='
-            }
-
-        For example:
-
-        # tx_exons[0]['tx_ac']
-        'NM_199425.2'
+        # tx_exons[0]
+        TranscriptExon(tx_ac='NM_199425.2', alt_ac='NC_000020.10',
+                       alt_aln_method='splign', alt_strand=-1, ord=2,
+                       tx_start_i=786, tx_end_i=1196,
+                       alt_start_i=25059178, alt_end_i=25059588, cigar='410=')
 
         """
         rows = self._fetchall(self._queries["tx_exons"], [tx_ac, alt_ac, alt_aln_method])
@@ -313,15 +297,31 @@ class UTABase(Interface):
             msg = f"No tx_exons for (tx_ac={tx_ac},alt_ac={alt_ac},alt_aln_method={alt_aln_method})"
             raise HGVSDataNotAvailableError(msg)
 
+        exons = [
+            TranscriptExon(
+                tx_ac=row["tx_ac"],
+                alt_ac=row["alt_ac"],
+                alt_aln_method=row["alt_aln_method"],
+                alt_strand=row["alt_strand"],
+                ord=row["ord"],
+                tx_start_i=row["tx_start_i"],
+                tx_end_i=row["tx_end_i"],
+                alt_start_i=row["alt_start_i"],
+                alt_end_i=row["alt_end_i"],
+                cigar=row["cigar"],
+            )
+            for row in rows
+        ]
+
         # TODO: Check that end == transcript sequence length (but length N/A in current hdp)
-        ex0 = 0 if (rows[0]["alt_strand"] == 1) else -1
-        if rows[ex0]["tx_start_i"] != 0:
+        ex0 = 0 if (exons[0].alt_strand == 1) else -1
+        if exons[ex0].tx_start_i != 0:
             msg = (
                 "Alignment is incomplete; cannot use transcript for mapping"
                 f"(tx_ac={tx_ac},alt_ac={alt_ac},alt_aln_method={alt_aln_method})"
             )
             raise HGVSDataNotAvailableError(msg)
-        return rows
+        return exons
 
     def get_tx_for_gene(self, gene):
         """

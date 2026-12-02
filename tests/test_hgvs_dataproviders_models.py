@@ -5,6 +5,7 @@ import pickle
 import pytest
 
 from hgvs.dataproviders.models import (
+    TranscriptExon,
     TranscriptIdentityInfo,
     TranscriptInfo,
     TranscriptMappingOption,
@@ -82,3 +83,21 @@ def test_transcript_region_alignment_is_frozen_and_pickles():
     with pytest.raises(AttributeError):
         aln.start_i = 0
     assert pickle.loads(pickle.dumps(aln)) == aln  # noqa: S301 - trusted, built above
+
+
+def test_transcript_exon_is_frozen_and_pickles():
+    exon = TranscriptExon(
+        tx_ac="NM_199425.2",
+        alt_ac="NC_000020.10",
+        alt_aln_method="splign",
+        alt_strand=-1,
+        ord=2,
+        tx_start_i=786,
+        tx_end_i=1196,
+        alt_start_i=25059178,
+        alt_end_i=25059588,
+        cigar="410=",
+    )
+    with pytest.raises(AttributeError):
+        exon.ord = 0
+    assert pickle.loads(pickle.dumps(exon)) == exon  # noqa: S301 - trusted, built above

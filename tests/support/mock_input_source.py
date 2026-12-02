@@ -16,19 +16,6 @@ class MockInputSource:
     def fetch_gene_transcripts(self, ac):
         pass
 
-    def fetch_transcript_exons(self, ac):
-        result = None
-        data = self._mock_data.get(ac)
-        if data:
-            result = {
-                "ord": 1,
-                "t_start_i": 0,
-                "t_end_i": data["cds_end_i"] - data["cds_start_i"],
-                "t_seq_a": data["transcript_sequence"],
-            }
-
-        return [result]
-
     def fetch_transcript_info(self, ac):
         result = None
         data = self._mock_data.get(ac)
@@ -50,9 +37,6 @@ class MockInputSource:
 
     def get_tx_info(self, ac):
         return self.fetch_transcript_info(ac)
-
-    def get_tx_exons(self, ac):
-        return self.fetch_transcript_exons(ac)
 
     def get_tx_seq(self, ac):
         result = None

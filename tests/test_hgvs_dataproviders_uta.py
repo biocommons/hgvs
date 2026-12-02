@@ -14,7 +14,11 @@ import hgvs.location
 import hgvs.posedit
 import hgvs.sequencevariant
 import hgvs.variantmapper
-from hgvs.dataproviders.models import TranscriptMappingOption, TranscriptRegionAlignment
+from hgvs.dataproviders.models import (
+    TranscriptExon,
+    TranscriptMappingOption,
+    TranscriptRegionAlignment,
+)
 from hgvs.exceptions import HGVSDataNotAvailableError, HGVSError
 from support import CACHE
 
@@ -51,6 +55,10 @@ class UTA_Base:
     def test_get_tx_exons(self):
         tx_exons = self.hdp.get_tx_exons("NM_000551.3", "NC_000003.11", "splign")
         assert len(tx_exons) == 3
+        assert all(isinstance(e, TranscriptExon) for e in tx_exons)
+        assert [e.ord for e in tx_exons] == [0, 1, 2]
+        assert tx_exons[0].tx_start_i == 0
+        assert all(e.alt_strand == 1 for e in tx_exons)
 
     def test_get_tx_exons_invalid_tx_ac(self):
         with pytest.raises(HGVSDataNotAvailableError):
