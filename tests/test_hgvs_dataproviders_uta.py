@@ -14,7 +14,7 @@ import hgvs.location
 import hgvs.posedit
 import hgvs.sequencevariant
 import hgvs.variantmapper
-from hgvs.dataproviders.models import TranscriptMappingOption
+from hgvs.dataproviders.models import TranscriptMappingOption, TranscriptRegionAlignment
 from hgvs.exceptions import HGVSDataNotAvailableError, HGVSError
 from support import CACHE
 
@@ -109,6 +109,28 @@ class UTA_Base:
             TranscriptMappingOption("NM_000551.3", "NC_000003.11", "splign") in tx_mapping_options
         )
         assert TranscriptMappingOption("NM_000551.3", "NC_000003.11", "blat") in tx_mapping_options
+
+    def test_get_alignments_for_region_returns_models_filtered_by_method(self):
+        rows = [
+            {
+                "tx_ac": "NM_000551.3",
+                "alt_ac": "NC_000003.11",
+                "alt_strand": 1,
+                "alt_aln_method": method,
+                "start_i": 10183318,
+                "end_i": 10193744,
+            }
+            for method in ("splign", "blat")
+        ]
+        with patch.object(self.hdp, "_fetchall", return_value=rows):
+            alignments = self.hdp.get_alignments_for_region(
+                "NC_000003.11", 10183318, 10193744, alt_aln_method="splign"
+            )
+        assert alignments == [
+            TranscriptRegionAlignment(
+                "NM_000551.3", "NC_000003.11", 1, "splign", 10183318, 10193744
+            )
+        ]
 
     def test_get_tx_mapping_options_invalid(self):
         tx_info_options = self.hdp.get_tx_mapping_options("NM_999999.9")

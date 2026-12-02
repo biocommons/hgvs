@@ -8,6 +8,7 @@ from hgvs.dataproviders.models import (
     TranscriptIdentityInfo,
     TranscriptInfo,
     TranscriptMappingOption,
+    TranscriptRegionAlignment,
 )
 
 
@@ -67,3 +68,17 @@ def test_transcript_mapping_option_compares_by_value():
     assert len({a, b}) == 1
     with pytest.raises(AttributeError):
         a.alt_ac = "NC_000003.12"
+
+
+def test_transcript_region_alignment_is_frozen_and_pickles():
+    aln = TranscriptRegionAlignment(
+        tx_ac="NM_000551.3",
+        alt_ac="NC_000003.11",
+        alt_strand=1,
+        alt_aln_method="splign",
+        start_i=10183318,
+        end_i=10193744,
+    )
+    with pytest.raises(AttributeError):
+        aln.start_i = 0
+    assert pickle.loads(pickle.dumps(aln)) == aln  # noqa: S301 - trusted, built above

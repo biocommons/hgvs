@@ -7,6 +7,7 @@ from hgvs.dataproviders.models import (
     TranscriptIdentityInfo,
     TranscriptInfo,
     TranscriptMappingOption,
+    TranscriptRegionAlignment,
 )
 
 TX_INFO_DICT = {
@@ -57,6 +58,19 @@ class V4Provider(Interface):
             {"tx_ac": tx_ac, "alt_ac": "NC_000011.9", "alt_aln_method": "blat"},
         ]
 
+    def get_tx_for_region(self, alt_ac, alt_aln_method, start_i, end_i):
+        self.calls.append(("get_tx_for_region", alt_ac, alt_aln_method, start_i, end_i))
+        return [
+            {
+                "tx_ac": "NM_000051.3",
+                "alt_ac": alt_ac,
+                "alt_strand": 1,
+                "alt_aln_method": alt_aln_method,
+                "start_i": 108093558,
+                "end_i": 108239829,
+            }
+        ]
+
     def data_version(self):
         return "fake"
 
@@ -87,9 +101,6 @@ class V4Provider(Interface):
         raise NotImplementedError
 
     def get_tx_for_gene(self, gene):
-        raise NotImplementedError
-
-    def get_tx_for_region(self, alt_ac, alt_aln_method, start_i, end_i):
         raise NotImplementedError
 
 
@@ -124,6 +135,16 @@ def test_bridge_converts_dict_tx_mapping_options_to_models():
         TranscriptMappingOption("NM_000051.3", "NC_000011.9", "blat"),
     ]
     assert provider.calls == [("get_tx_mapping_options", "NM_000051.3")]
+
+
+def test_bridge_converts_dict_tx_for_region_to_models():
+    provider = V4Provider(dict(TX_INFO_DICT))
+    hdp = Interface.from_v4(provider)
+    args = ("NC_000011.9", "splign", 108100000, 108100001)
+    assert hdp.get_tx_for_region(*args) == [
+        TranscriptRegionAlignment("NM_000051.3", "NC_000011.9", 1, "splign", 108093558, 108239829)
+    ]
+    assert provider.calls == [("get_tx_for_region", *args)]
 
 
 def test_bridge_rejects_dict_with_unknown_keys():

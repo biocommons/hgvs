@@ -23,7 +23,12 @@ import hgvs
 
 from ..dataproviders.interface import Interface
 from ..exceptions import HGVSDataNotAvailableError, HGVSError
-from .models import TranscriptIdentityInfo, TranscriptInfo, TranscriptMappingOption
+from .models import (
+    TranscriptIdentityInfo,
+    TranscriptInfo,
+    TranscriptMappingOption,
+    TranscriptRegionAlignment,
+)
 from .seqfetcher import SeqFetcher
 
 _logger = logging.getLogger(__name__)
@@ -327,7 +332,9 @@ class UTABase(Interface):
         """
         return self._fetchall(self._queries["tx_for_gene"], [gene])
 
-    def get_tx_for_region(self, alt_ac, alt_aln_method, start_i, end_i):
+    def get_tx_for_region(
+        self, alt_ac: str, alt_aln_method: str, start_i: int, end_i: int
+    ) -> list[TranscriptRegionAlignment]:
         """
         return transcripts that overlap given region
 
@@ -341,7 +348,9 @@ class UTABase(Interface):
             alt_ac=alt_ac, start_i=start_i, end_i=end_i, alt_aln_method=alt_aln_method
         )
 
-    def get_alignments_for_region(self, alt_ac, start_i, end_i, alt_aln_method=None):
+    def get_alignments_for_region(
+        self, alt_ac: str, start_i: int, end_i: int, alt_aln_method: str | None = None
+    ) -> list[TranscriptRegionAlignment]:
         """
         return transcripts that overlap given region
 
@@ -351,11 +360,20 @@ class UTABase(Interface):
         :param str alt_aln_method: OPTIONAL alignment method (e.g., splign)
         """
 
-        alignments = self._fetchall(
-            self._queries["alignments_for_region"], [alt_ac, start_i, end_i]
-        )
+        rows = self._fetchall(self._queries["alignments_for_region"], [alt_ac, start_i, end_i])
+        alignments = [
+            TranscriptRegionAlignment(
+                tx_ac=row["tx_ac"],
+                alt_ac=row["alt_ac"],
+                alt_strand=row["alt_strand"],
+                alt_aln_method=row["alt_aln_method"],
+                start_i=row["start_i"],
+                end_i=row["end_i"],
+            )
+            for row in rows
+        ]
         if alt_aln_method is not None:
-            alignments = [a for a in alignments if a["alt_aln_method"] == alt_aln_method]
+            alignments = [a for a in alignments if a.alt_aln_method == alt_aln_method]
         return alignments
 
     def get_tx_identity_info(self, tx_ac: str) -> TranscriptIdentityInfo:

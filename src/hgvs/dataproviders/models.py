@@ -77,6 +77,28 @@ class TranscriptMappingOption:
     alt_aln_method: str
 
 
+@dataclass(frozen=True, slots=True)
+class TranscriptRegionAlignment:
+    """The span of a transcript's alignment on a reference sequence.
+
+    :param tx_ac: transcript accession with version (e.g., ``NM_000051.3``)
+    :param alt_ac: accession of the reference sequence the transcript is
+        aligned to (e.g., ``NC_000011.9``)
+    :param alt_strand: strand of the alignment on the reference
+        sequence, ``1`` or ``-1``
+    :param alt_aln_method: alignment method (e.g., ``splign``, ``blat``)
+    :param start_i: start of the aligned exons on the reference sequence
+    :param end_i: end of the aligned exons on the reference sequence
+    """
+
+    tx_ac: str
+    alt_ac: str
+    alt_strand: int
+    alt_aln_method: str
+    start_i: int
+    end_i: int
+
+
 # <LICENSE>
 # Copyright 2018 HGVS Contributors (https://github.com/biocommons/hgvs)
 #
