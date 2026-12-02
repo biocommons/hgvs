@@ -48,9 +48,9 @@ class UTA_Base:
 
     def test_get_gene_info(self):
         gene_info = self.hdp.get_gene_info("VHL")
-        assert gene_info["hgnc"] == "VHL"
-        assert gene_info["maploc"] == "3p25.3"
-        assert len(gene_info) == 10
+        assert gene_info.hgnc == "VHL"
+        assert gene_info.maploc == "3p25.3"
+        assert gene_info.aliases == "HRCA1,RCA1,VHL1,pVHL"
 
     def test_get_tx_exons(self):
         tx_exons = self.hdp.get_tx_exons("NM_000551.3", "NC_000003.11", "splign")

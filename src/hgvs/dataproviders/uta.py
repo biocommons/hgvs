@@ -24,6 +24,7 @@ import hgvs
 from ..dataproviders.interface import Interface
 from ..exceptions import HGVSDataNotAvailableError, HGVSError
 from .models import (
+    GeneInfo,
     TranscriptExon,
     TranscriptIdentityInfo,
     TranscriptInfo,
@@ -135,7 +136,7 @@ class UTABase(Interface):
             where seq_id=?
             """,
         "gene_info": """
-            select *
+            select hgnc, maploc, descr, summary, aliases
             from gene
             where hgnc=?
             """,
@@ -250,9 +251,9 @@ class UTABase(Interface):
             "MD5_" + md5
         ]
 
-    def get_gene_info(self, gene):
+    def get_gene_info(self, gene: str) -> GeneInfo | None:
         """
-        returns basic information about the gene.
+        returns basic information about the gene, or None if the gene is not found.
 
         :param gene: HGNC gene name
         :type gene: str
@@ -263,10 +264,18 @@ class UTABase(Interface):
         descr   | ataxia telangiectasia mutated
         summary | The protein encoded by this gene belongs to the PI3/PI4-kinase family. This...
         aliases | AT1,ATA,ATC,ATD,ATE,ATDC,TEL1,TELO1
-        added   | 2014-02-04 21:39:32.57125
 
         """
-        return self._fetchone(self._queries["gene_info"], [gene])
+        row = self._fetchone(self._queries["gene_info"], [gene])
+        if row is None:
+            return None
+        return GeneInfo(
+            hgnc=row["hgnc"],
+            maploc=row["maploc"],
+            descr=row["descr"],
+            summary=row["summary"],
+            aliases=row["aliases"],
+        )
 
     def get_tx_exons(self, tx_ac: str, alt_ac: str, alt_aln_method: str) -> list[TranscriptExon]:
         """

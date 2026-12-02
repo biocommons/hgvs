@@ -10,6 +10,7 @@ import hgvs
 from ..decorators.lru_cache import LEARN, RUN, VERIFY, lru_cache
 from ..utils.PersistentDict import PersistentDict
 from .models import (
+    GeneInfo,
     TranscriptExon,
     TranscriptIdentityInfo,
     TranscriptInfo,
@@ -167,7 +168,7 @@ class Interface(metaclass=abc.ABCMeta):
         pass
 
     @abc.abstractmethod
-    def get_gene_info(self, gene):
+    def get_gene_info(self, gene: str) -> GeneInfo | None:
         pass
 
     @abc.abstractmethod
@@ -244,9 +245,6 @@ class _V4Bridge(Interface):
     def get_assembly_map(self, assembly_name):
         return self._provider.get_assembly_map(assembly_name)
 
-    def get_gene_info(self, gene):
-        return self._provider.get_gene_info(gene)
-
     def get_pro_ac_for_tx_ac(self, tx_ac):
         return self._provider.get_pro_ac_for_tx_ac(tx_ac)
 
@@ -279,6 +277,13 @@ class _V4Bridge(Interface):
 
     def get_tx_for_gene(self, gene: str) -> list[TranscriptInfo]:
         return [TranscriptInfo(**r) for r in self._provider.get_tx_for_gene(gene)]
+
+    def get_gene_info(self, gene: str) -> GeneInfo | None:
+        # an unknown gene is None in both versions
+        row = self._provider.get_gene_info(gene)
+        if row is None:
+            return None
+        return GeneInfo(**row)
 
 
 # <LICENSE>

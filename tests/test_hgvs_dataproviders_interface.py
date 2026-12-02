@@ -4,6 +4,7 @@ import pytest
 
 from hgvs.dataproviders.interface import Interface
 from hgvs.dataproviders.models import (
+    GeneInfo,
     TranscriptExon,
     TranscriptIdentityInfo,
     TranscriptInfo,
@@ -89,6 +90,18 @@ class V4Provider(Interface):
         self.calls.append(("get_tx_for_gene", gene))
         return [dict(TX_INFO_DICT)]
 
+    def get_gene_info(self, gene):
+        self.calls.append(("get_gene_info", gene))
+        if gene != "ATM":
+            return None
+        return {
+            "hgnc": "ATM",
+            "maploc": "11q22-q23",
+            "descr": "ataxia telangiectasia mutated",
+            "summary": None,
+            "aliases": "AT1,ATA,ATC",
+        }
+
     def data_version(self):
         return "fake"
 
@@ -104,9 +117,6 @@ class V4Provider(Interface):
         raise NotImplementedError
 
     def get_assembly_map(self, assembly_name):
-        raise NotImplementedError
-
-    def get_gene_info(self, gene):
         raise NotImplementedError
 
     def get_pro_ac_for_tx_ac(self, tx_ac):
@@ -175,6 +185,24 @@ def test_bridge_converts_dict_tx_for_gene_to_models():
     hdp = Interface.from_v4(provider)
     assert hdp.get_tx_for_gene("ATM") == [TX_INFO]
     assert provider.calls == [("get_tx_for_gene", "ATM")]
+
+
+def test_bridge_converts_dict_gene_info_to_model():
+    provider = V4Provider(dict(TX_INFO_DICT))
+    hdp = Interface.from_v4(provider)
+    assert hdp.get_gene_info("ATM") == GeneInfo(
+        hgnc="ATM",
+        maploc="11q22-q23",
+        descr="ataxia telangiectasia mutated",
+        summary=None,
+        aliases="AT1,ATA,ATC",
+    )
+    assert provider.calls == [("get_gene_info", "ATM")]
+
+
+def test_bridge_passes_through_unknown_gene():
+    hdp = Interface.from_v4(V4Provider(dict(TX_INFO_DICT)))
+    assert hdp.get_gene_info("NOTAGENE") is None
 
 
 def test_bridge_rejects_dict_with_unknown_keys():

@@ -5,6 +5,7 @@ import pickle
 import pytest
 
 from hgvs.dataproviders.models import (
+    GeneInfo,
     TranscriptExon,
     TranscriptIdentityInfo,
     TranscriptInfo,
@@ -101,3 +102,16 @@ def test_transcript_exon_is_frozen_and_pickles():
     with pytest.raises(AttributeError):
         exon.ord = 0
     assert pickle.loads(pickle.dumps(exon)) == exon  # noqa: S301 - trusted, built above
+
+
+def test_gene_info_is_frozen_and_pickles():
+    gene_info = GeneInfo(
+        hgnc="VHL",
+        maploc="3p25.3",
+        descr="von Hippel-Lindau tumor suppressor",
+        summary=None,
+        aliases="HRCA1,RCA1",
+    )
+    with pytest.raises(AttributeError):
+        gene_info.hgnc = "ATM"
+    assert pickle.loads(pickle.dumps(gene_info)) == gene_info  # noqa: S301 - trusted, built above
