@@ -16,6 +16,19 @@ class MockInputSource:
     def fetch_gene_transcripts(self, ac):
         pass
 
+    def fetch_transcript_exons(self, ac):
+        result = None
+        data = self._mock_data.get(ac)
+        if data:
+            result = {
+                "ord": 1,
+                "t_start_i": 0,
+                "t_end_i": data["cds_end_i"] - data["cds_start_i"],
+                "t_seq_a": data["transcript_sequence"],
+            }
+
+        return [result]
+
     def fetch_transcript_info(self, ac):
         result = None
         data = self._mock_data.get(ac)
@@ -24,19 +37,13 @@ class MockInputSource:
         return result
 
     def get_tx_identity_info(self, ac):
-        data = self._mock_data[ac]
-        return TranscriptIdentityInfo(
-            tx_ac=ac,
-            alt_ac=ac,
-            alt_aln_method="transcript",
-            cds_start_i=data["cds_start_i"],
-            cds_end_i=data["cds_end_i"],
-            lengths=data["lengths"],
-            hgnc=None,
-        )
+        return TranscriptIdentityInfo(ac, ac, "transcript", hgnc=None, **self.fetch_transcript_info(ac))
 
     def get_tx_info(self, ac):
         return self.fetch_transcript_info(ac)
+
+    def get_tx_exons(self, ac):
+        return self.fetch_transcript_exons(ac)
 
     def get_tx_seq(self, ac):
         result = None
