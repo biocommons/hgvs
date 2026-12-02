@@ -3,7 +3,7 @@
 import pytest
 
 from hgvs.dataproviders.interface import Interface
-from hgvs.dataproviders.models import TranscriptInfo
+from hgvs.dataproviders.models import TranscriptIdentityInfo, TranscriptInfo
 
 TX_INFO_DICT = {
     "hgnc": "ATM",
@@ -15,6 +15,16 @@ TX_INFO_DICT = {
 }
 TX_INFO = TranscriptInfo(**TX_INFO_DICT)
 TX_INFO_ARGS = ("NM_000051.3", "AC_000143.1", "splign")
+
+TX_IDENTITY_INFO_DICT = {
+    "tx_ac": "NM_199425.2",
+    "alt_ac": "NM_199425.2",
+    "alt_aln_method": "transcript",
+    "cds_start_i": 283,
+    "cds_end_i": 1003,
+    "lengths": [707, 79, 410],
+    "hgnc": "VSX1",
+}
 
 
 class V4Provider(Interface):
@@ -31,6 +41,10 @@ class V4Provider(Interface):
     def get_tx_info(self, tx_ac, alt_ac, alt_aln_method):
         self.calls.append(("get_tx_info", tx_ac, alt_ac, alt_aln_method))
         return self._tx_info_result
+
+    def get_tx_identity_info(self, tx_ac):
+        self.calls.append(("get_tx_identity_info", tx_ac))
+        return dict(TX_IDENTITY_INFO_DICT)
 
     def data_version(self):
         return "fake"
@@ -67,9 +81,6 @@ class V4Provider(Interface):
     def get_tx_for_region(self, alt_ac, alt_aln_method, start_i, end_i):
         raise NotImplementedError
 
-    def get_tx_identity_info(self, tx_ac):
-        raise NotImplementedError
-
     def get_tx_mapping_options(self, tx_ac):
         raise NotImplementedError
 
@@ -85,6 +96,16 @@ def test_bridge_converts_dict_tx_info_to_model():
     hdp = Interface.from_v4(provider)
     assert hdp.get_tx_info(*TX_INFO_ARGS) == TX_INFO
     assert provider.calls == [("get_tx_info", *TX_INFO_ARGS)]
+
+
+def test_bridge_converts_dict_tx_identity_info_to_model():
+    provider = V4Provider(dict(TX_INFO_DICT))
+    hdp = Interface.from_v4(provider)
+    tx_identity_info = hdp.get_tx_identity_info("NM_199425.2")
+    assert isinstance(tx_identity_info, TranscriptIdentityInfo)
+    assert tx_identity_info.lengths == [707, 79, 410]
+    assert tx_identity_info.hgnc == "VSX1"
+    assert provider.calls == [("get_tx_identity_info", "NM_199425.2")]
 
 
 def test_bridge_rejects_dict_with_unknown_keys():

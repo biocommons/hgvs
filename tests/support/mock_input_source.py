@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 import csv
 
+from hgvs.dataproviders.models import TranscriptIdentityInfo
+
 # Mock test input source
 
 
@@ -35,7 +37,16 @@ class MockInputSource:
         return result
 
     def get_tx_identity_info(self, ac):
-        return self.fetch_transcript_info(ac)
+        data = self._mock_data[ac]
+        return TranscriptIdentityInfo(
+            tx_ac=ac,
+            alt_ac=ac,
+            alt_aln_method="transcript",
+            cds_start_i=data["cds_start_i"],
+            cds_end_i=data["cds_end_i"],
+            lengths=data["lengths"],
+            hgnc=None,
+        )
 
     def get_tx_info(self, ac):
         return self.fetch_transcript_info(ac)

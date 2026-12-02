@@ -36,6 +36,32 @@ class TranscriptInfo:
     hgnc: str | None
 
 
+@dataclass(frozen=True, slots=True)
+class TranscriptIdentityInfo:
+    """A transcript in its own coordinates, with its CDS bounds and exon lengths.
+
+    :param tx_ac: transcript accession with version (e.g., ``NM_199425.2``)
+    :param alt_ac: the transcript accession again: the transcript is its
+        own reference sequence
+    :param alt_aln_method: ``transcript``
+    :param cds_start_i: CDS start on the transcript, or ``None`` for a
+        non-coding transcript
+    :param cds_end_i: CDS end on the transcript, or ``None`` for a
+        non-coding transcript
+    :param lengths: exon lengths in transcript order; their sum is the
+        transcript length
+    :param hgnc: HGNC gene symbol, or ``None`` if not known
+    """
+
+    tx_ac: str
+    alt_ac: str
+    alt_aln_method: str
+    cds_start_i: int | None
+    cds_end_i: int | None
+    lengths: list[int]
+    hgnc: str | None
+
+
 # <LICENSE>
 # Copyright 2018 HGVS Contributors (https://github.com/biocommons/hgvs)
 #

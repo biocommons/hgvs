@@ -4,7 +4,7 @@ import pickle
 
 import pytest
 
-from hgvs.dataproviders.models import TranscriptInfo
+from hgvs.dataproviders.models import TranscriptIdentityInfo, TranscriptInfo
 
 
 @pytest.fixture
@@ -31,3 +31,26 @@ def test_transcript_info_round_trips_through_pickle(tx_info):
 def test_transcript_info_has_no_dict_access(tx_info):
     with pytest.raises(TypeError):
         tx_info["cds_start_i"]
+
+
+@pytest.fixture
+def tx_identity_info():
+    return TranscriptIdentityInfo(
+        tx_ac="NM_199425.2",
+        alt_ac="NM_199425.2",
+        alt_aln_method="transcript",
+        cds_start_i=283,
+        cds_end_i=1003,
+        lengths=[707, 79, 410],
+        hgnc="VSX1",
+    )
+
+
+def test_transcript_identity_info_is_frozen(tx_identity_info):
+    with pytest.raises(AttributeError):
+        tx_identity_info.cds_start_i = 0
+
+
+def test_transcript_identity_info_round_trips_through_pickle(tx_identity_info):
+    restored = pickle.loads(pickle.dumps(tx_identity_info))  # noqa: S301 - trusted, built above
+    assert restored == tx_identity_info

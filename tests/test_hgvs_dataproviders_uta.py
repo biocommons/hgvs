@@ -93,6 +93,15 @@ class UTA_Base:
         with pytest.raises(HGVSDataNotAvailableError):
             self.hdp.get_tx_info("NM_999999.9", "AC_000143.1", "splign")
 
+    def test_get_tx_identity_info(self):
+        tx_identity_info = self.hdp.get_tx_identity_info("NM_000030.2")
+        assert tx_identity_info.tx_ac == "NM_000030.2"
+        assert tx_identity_info.alt_aln_method == "transcript"
+        assert tx_identity_info.cds_start_i == 121
+        assert tx_identity_info.cds_end_i == 1300
+        assert tx_identity_info.lengths == [286, 193, 65, 101, 71, 85, 96, 70, 96, 129, 406]
+        assert tx_identity_info.hgnc == "AGXT"
+
     def test_get_tx_mapping_options(self):
         tx_mapping_options = self.hdp.get_tx_mapping_options("NM_000551.3")
         assert {
