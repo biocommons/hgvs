@@ -22,12 +22,6 @@ def test_add_gene_symbol(am38, parser):
     am38.add_gene_symbol = ags
 
 
-@pytest.fixture(scope="class")
-def variant_mapper_setup(request, vm, parser):
-    request.cls.vm = vm
-    request.cls.hp = parser
-
-
 @pytest.mark.usefixtures("variant_mapper_setup")
 @pytest.mark.quick
 class Test_VariantMapper_Exceptions(unittest.TestCase):
@@ -132,7 +126,7 @@ class Test_VariantMapper_Exceptions(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    raise SystemExit(pytest.main([__file__]))
 
 # <LICENSE>
 # Copyright 2018 HGVS Contributors (https://github.com/biocommons/hgvs)

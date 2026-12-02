@@ -1,15 +1,8 @@
 import csv
-import os
 import re
 import unittest
 
 import pytest
-
-import hgvs.dataproviders.uta
-import hgvs.parsers
-import hgvs.sequencevariant
-import hgvs.variantmapper
-from support import CACHE
 
 
 def gxp_file_reader(fn):
@@ -20,15 +13,9 @@ def gxp_file_reader(fn):
         yield rec
 
 
+@pytest.mark.usefixtures("variant_mapper_setup")
 @pytest.mark.mapping
 class Test_VariantMapper(unittest.TestCase):
-    @classmethod
-    def setUpClass(self):
-        self.hdp = hgvs.dataproviders.uta.connect(
-            mode=os.environ.get("HGVS_CACHE_MODE", "run"), cache=CACHE
-        )
-        self.hm = hgvs.variantmapper.VariantMapper(self.hdp)
-        self.hp = hgvs.parsers.Parser()
 
     # ZCCHC3 -- one exon, + strand
     # reece@[local]/uta_dev=> select hgnc,alt_strand,n_exons,tx_ac,alt_ac,s_cigars,cds_start_i,cds_end_i from bermuda.bermuda_data_mv where tx_ac = "NM_033089.6";
@@ -140,9 +127,9 @@ class Test_VariantMapper(unittest.TestCase):
 
         # g -> x
         if var_x.type == "c":
-            var_x_test = self.hm.g_to_c(var_g, var_x.ac)
+            var_x_test = self.vm.g_to_c(var_g, var_x.ac)
         elif var_x.type == "n":
-            var_x_test = self.hm.g_to_n(var_g, var_x.ac)
+            var_x_test = self.vm.g_to_n(var_g, var_x.ac)
         self.assertEqual(
             _rm_del_seq(str(var_x)),
             _rm_del_seq(str(var_x_test)),
@@ -152,9 +139,9 @@ class Test_VariantMapper(unittest.TestCase):
 
         # c,n -> g
         if var_x.type == "c":
-            var_g_test = self.hm.c_to_g(var_x, var_g.ac)
+            var_g_test = self.vm.c_to_g(var_x, var_g.ac)
         elif var_x.type == "n":
-            var_g_test = self.hm.n_to_g(var_x, var_g.ac)
+            var_g_test = self.vm.n_to_g(var_x, var_g.ac)
         self.assertEqual(
             _rm_del_seq(str(var_g)),
             _rm_del_seq(str(var_g_test)),
@@ -165,7 +152,7 @@ class Test_VariantMapper(unittest.TestCase):
         if var_p is not None:
             # c -> p
             hgvs_p_exp = str(var_p)
-            var_p_test = self.hm.c_to_p(var_x, var_p.ac)
+            var_p_test = self.vm.c_to_p(var_x, var_p.ac)
 
             if var_p.posedit and not var_p.posedit.uncertain:
                 # if expected value isn't uncertain, strip uncertain from test
@@ -183,7 +170,7 @@ class Test_VariantMapper(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    raise SystemExit(pytest.main([__file__]))
 
 # <LICENSE>
 # Copyright 2018 HGVS Contributors (https://github.com/biocommons/hgvs)
