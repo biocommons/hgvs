@@ -4,7 +4,11 @@ import pickle
 
 import pytest
 
-from hgvs.dataproviders.models import TranscriptIdentityInfo, TranscriptInfo
+from hgvs.dataproviders.models import (
+    TranscriptIdentityInfo,
+    TranscriptInfo,
+    TranscriptMappingOption,
+)
 
 
 @pytest.fixture
@@ -54,3 +58,12 @@ def test_transcript_identity_info_is_frozen(tx_identity_info):
 def test_transcript_identity_info_round_trips_through_pickle(tx_identity_info):
     restored = pickle.loads(pickle.dumps(tx_identity_info))  # noqa: S301 - trusted, built above
     assert restored == tx_identity_info
+
+
+def test_transcript_mapping_option_compares_by_value():
+    a = TranscriptMappingOption("NM_000551.3", "NC_000003.11", "splign")
+    b = TranscriptMappingOption(tx_ac="NM_000551.3", alt_ac="NC_000003.11", alt_aln_method="splign")
+    assert a == b
+    assert len({a, b}) == 1
+    with pytest.raises(AttributeError):
+        a.alt_ac = "NC_000003.12"

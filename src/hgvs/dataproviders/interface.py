@@ -9,7 +9,7 @@ import hgvs
 
 from ..decorators.lru_cache import LEARN, RUN, VERIFY, lru_cache
 from ..utils.PersistentDict import PersistentDict
-from .models import TranscriptIdentityInfo, TranscriptInfo
+from .models import TranscriptIdentityInfo, TranscriptInfo, TranscriptMappingOption
 
 _logger = logging.getLogger(__name__)
 
@@ -197,7 +197,7 @@ class Interface(metaclass=abc.ABCMeta):
         pass
 
     @abc.abstractmethod
-    def get_tx_mapping_options(self, tx_ac):
+    def get_tx_mapping_options(self, tx_ac: str) -> list[TranscriptMappingOption]:
         pass
 
 
@@ -257,9 +257,6 @@ class _V4Bridge(Interface):
     def get_tx_for_region(self, alt_ac, alt_aln_method, start_i, end_i):
         return self._provider.get_tx_for_region(alt_ac, alt_aln_method, start_i, end_i)
 
-    def get_tx_mapping_options(self, tx_ac):
-        return self._provider.get_tx_mapping_options(tx_ac)
-
     # -- changed contract: dict results become models ------------------------
 
     def get_tx_info(self, tx_ac: str, alt_ac: str, alt_aln_method: str) -> TranscriptInfo:
@@ -267,6 +264,9 @@ class _V4Bridge(Interface):
 
     def get_tx_identity_info(self, tx_ac: str) -> TranscriptIdentityInfo:
         return TranscriptIdentityInfo(**self._provider.get_tx_identity_info(tx_ac))
+
+    def get_tx_mapping_options(self, tx_ac: str) -> list[TranscriptMappingOption]:
+        return [TranscriptMappingOption(**r) for r in self._provider.get_tx_mapping_options(tx_ac)]
 
 
 # <LICENSE>

@@ -3,7 +3,11 @@
 import pytest
 
 from hgvs.dataproviders.interface import Interface
-from hgvs.dataproviders.models import TranscriptIdentityInfo, TranscriptInfo
+from hgvs.dataproviders.models import (
+    TranscriptIdentityInfo,
+    TranscriptInfo,
+    TranscriptMappingOption,
+)
 
 TX_INFO_DICT = {
     "hgnc": "ATM",
@@ -46,6 +50,13 @@ class V4Provider(Interface):
         self.calls.append(("get_tx_identity_info", tx_ac))
         return dict(TX_IDENTITY_INFO_DICT)
 
+    def get_tx_mapping_options(self, tx_ac):
+        self.calls.append(("get_tx_mapping_options", tx_ac))
+        return [
+            {"tx_ac": tx_ac, "alt_ac": "NC_000011.9", "alt_aln_method": "splign"},
+            {"tx_ac": tx_ac, "alt_ac": "NC_000011.9", "alt_aln_method": "blat"},
+        ]
+
     def data_version(self):
         return "fake"
 
@@ -81,9 +92,6 @@ class V4Provider(Interface):
     def get_tx_for_region(self, alt_ac, alt_aln_method, start_i, end_i):
         raise NotImplementedError
 
-    def get_tx_mapping_options(self, tx_ac):
-        raise NotImplementedError
-
 
 def test_bridge_is_a_version_5_interface():
     hdp = Interface.from_v4(V4Provider(dict(TX_INFO_DICT)))
@@ -106,6 +114,16 @@ def test_bridge_converts_dict_tx_identity_info_to_model():
     assert tx_identity_info.lengths == [707, 79, 410]
     assert tx_identity_info.hgnc == "VSX1"
     assert provider.calls == [("get_tx_identity_info", "NM_199425.2")]
+
+
+def test_bridge_converts_dict_tx_mapping_options_to_models():
+    provider = V4Provider(dict(TX_INFO_DICT))
+    hdp = Interface.from_v4(provider)
+    assert hdp.get_tx_mapping_options("NM_000051.3") == [
+        TranscriptMappingOption("NM_000051.3", "NC_000011.9", "splign"),
+        TranscriptMappingOption("NM_000051.3", "NC_000011.9", "blat"),
+    ]
+    assert provider.calls == [("get_tx_mapping_options", "NM_000051.3")]
 
 
 def test_bridge_rejects_dict_with_unknown_keys():

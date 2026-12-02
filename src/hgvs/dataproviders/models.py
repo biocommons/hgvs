@@ -62,6 +62,21 @@ class TranscriptIdentityInfo:
     hgnc: str | None
 
 
+@dataclass(frozen=True, slots=True)
+class TranscriptMappingOption:
+    """A reference sequence and alignment method that a transcript can be mapped with.
+
+    :param tx_ac: transcript accession with version (e.g., ``NM_000051.3``)
+    :param alt_ac: accession of the reference sequence the transcript is
+        aligned to (e.g., ``NC_000011.9``)
+    :param alt_aln_method: alignment method (e.g., ``splign``, ``blat``)
+    """
+
+    tx_ac: str
+    alt_ac: str
+    alt_aln_method: str
+
+
 # <LICENSE>
 # Copyright 2018 HGVS Contributors (https://github.com/biocommons/hgvs)
 #
