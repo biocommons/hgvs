@@ -136,7 +136,7 @@ class TranscriptExon:
     :param alt_start_i: exon start on the reference sequence
     :param alt_end_i: exon end on the reference sequence
     :param cigar: CIGAR string of the exon alignment, in reference
-        sequence order
+        sequence order, or ``None`` if the exon has no alignment
     """
 
     tx_ac: str
@@ -148,7 +148,7 @@ class TranscriptExon:
     tx_end_i: int
     alt_start_i: int
     alt_end_i: int
-    cigar: str
+    cigar: str | None
 
 
 @dataclass(frozen=True, slots=True)
