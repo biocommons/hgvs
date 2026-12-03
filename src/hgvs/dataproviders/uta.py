@@ -291,6 +291,8 @@ class UTABase(Interface):
         :param alt_aln_method: sequence alignment method (e.g., splign, blat)
         :type alt_aln_method: str
 
+        :raises HGVSDataNotAvailableError: if no exons are found for (tx_ac, alt_ac, alt_aln_method)
+
         # tx_exons = db.get_tx_exons('NM_199425.2', 'NC_000020.10', 'splign')
         # len(tx_exons)
         3
@@ -403,6 +405,8 @@ class UTABase(Interface):
         :param tx_ac: transcript accession with version (e.g., 'NM_199425.2')
         :type tx_ac: str
 
+        :raises HGVSDataNotAvailableError: if the transcript is not found
+
         # database output
         -[ RECORD 1 ]--+-------------
         tx_ac          | NM_199425.2
@@ -440,6 +444,9 @@ class UTABase(Interface):
 
         :param alt_aln_method: sequence alignment method (e.g., splign, blat)
         :type alt_aln_method: str
+
+        :raises HGVSDataNotAvailableError: if no such alignment exists
+        :raises HGVSError: if more than one alignment matches
 
         # database output
         -[ RECORD 1 ]--+------------
