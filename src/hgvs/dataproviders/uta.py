@@ -23,6 +23,15 @@ import hgvs
 
 from ..dataproviders.interface import Interface
 from ..exceptions import HGVSDataNotAvailableError, HGVSError
+from .models import (
+    GeneInfo,
+    TranscriptExon,
+    TranscriptIdentityInfo,
+    TranscriptInfo,
+    TranscriptMappingOption,
+    TranscriptRegionAlignment,
+    TranscriptSimilarity,
+)
 from .seqfetcher import SeqFetcher
 
 _logger = logging.getLogger(__name__)
@@ -128,7 +137,7 @@ class UTABase(Interface):
             where seq_id=?
             """,
         "gene_info": """
-            select *
+            select hgnc, maploc, descr, summary, aliases
             from gene
             where hgnc=?
             """,
@@ -136,7 +145,8 @@ class UTABase(Interface):
         # built_tx_cigar says it expects exons in transcript order,
         # but tx_exons isn't do that (on the - strand).
         "tx_exons": """
-            select *
+            select tx_ac, alt_ac, alt_aln_method, alt_strand, ord,
+                tx_start_i, tx_end_i, alt_start_i, alt_end_i, cigar
             from tx_exon_aln_v
             where tx_ac=? and alt_ac=? and alt_aln_method=?
             order by alt_start_i
@@ -176,7 +186,7 @@ class UTABase(Interface):
             where ac=?
             """,
         "tx_similar": """
-            select *
+            select tx_ac1, tx_ac2, hgnc_eq, cds_eq, es_fp_eq, cds_es_fp_eq, cds_exon_lengths_fp_eq
             from tx_similarity_v
             where tx_ac1 = ?
             """,
@@ -242,9 +252,9 @@ class UTABase(Interface):
             "MD5_" + md5
         ]
 
-    def get_gene_info(self, gene):
+    def get_gene_info(self, gene: str) -> GeneInfo | None:
         """
-        returns basic information about the gene.
+        returns basic information about the gene, or None if the gene is not found.
 
         :param gene: HGNC gene name
         :type gene: str
@@ -255,14 +265,22 @@ class UTABase(Interface):
         descr   | ataxia telangiectasia mutated
         summary | The protein encoded by this gene belongs to the PI3/PI4-kinase family. This...
         aliases | AT1,ATA,ATC,ATD,ATE,ATDC,TEL1,TELO1
-        added   | 2014-02-04 21:39:32.57125
 
         """
-        return self._fetchone(self._queries["gene_info"], [gene])
+        row = self._fetchone(self._queries["gene_info"], [gene])
+        if row is None:
+            return None
+        return GeneInfo(
+            hgnc=row["hgnc"],
+            maploc=row["maploc"],
+            descr=row["descr"],
+            summary=row["summary"],
+            aliases=row["aliases"],
+        )
 
-    def get_tx_exons(self, tx_ac, alt_ac, alt_aln_method):
+    def get_tx_exons(self, tx_ac: str, alt_ac: str, alt_aln_method: str) -> list[TranscriptExon]:
         """
-        return transcript exon info for supplied accession (tx_ac, alt_ac, alt_aln_method), or None if not found
+        return transcript exons for supplied accession (tx_ac, alt_ac, alt_aln_method), in reference sequence order
 
         :param tx_ac: transcript accession with version (e.g., 'NM_000051.3')
         :type tx_ac: str
@@ -273,33 +291,17 @@ class UTABase(Interface):
         :param alt_aln_method: sequence alignment method (e.g., splign, blat)
         :type alt_aln_method: str
 
+        :raises HGVSDataNotAvailableError: if no exons are found for (tx_ac, alt_ac, alt_aln_method)
+
         # tx_exons = db.get_tx_exons('NM_199425.2', 'NC_000020.10', 'splign')
         # len(tx_exons)
         3
 
-        tx_exons have the following attributes::
-
-            {
-                'tes_exon_set_id' : 98390
-                'aes_exon_set_id' : 298679
-                'tx_ac'           : 'NM_199425.2'
-                'alt_ac'          : 'NC_000020.10'
-                'alt_strand'      : -1
-                'alt_aln_method'  : 'splign'
-                'ord'             : 2
-                'tx_exon_id'      : 936834
-                'alt_exon_id'     : 2999028
-                'tx_start_i'      : 786
-                'tx_end_i'        : 1196
-                'alt_start_i'     : 25059178
-                'alt_end_i'       : 25059588
-                'cigar'           : '410='
-            }
-
-        For example:
-
-        # tx_exons[0]['tx_ac']
-        'NM_199425.2'
+        # tx_exons[0]
+        TranscriptExon(tx_ac='NM_199425.2', alt_ac='NC_000020.10',
+                       alt_aln_method='splign', alt_strand=-1, ord=2,
+                       tx_start_i=786, tx_end_i=1196,
+                       alt_start_i=25059178, alt_end_i=25059588, cigar='410=')
 
         """
         rows = self._fetchall(self._queries["tx_exons"], [tx_ac, alt_ac, alt_aln_method])
@@ -307,26 +309,55 @@ class UTABase(Interface):
             msg = f"No tx_exons for (tx_ac={tx_ac},alt_ac={alt_ac},alt_aln_method={alt_aln_method})"
             raise HGVSDataNotAvailableError(msg)
 
+        exons = [
+            TranscriptExon(
+                tx_ac=row["tx_ac"],
+                alt_ac=row["alt_ac"],
+                alt_aln_method=row["alt_aln_method"],
+                alt_strand=row["alt_strand"],
+                ord=row["ord"],
+                tx_start_i=row["tx_start_i"],
+                tx_end_i=row["tx_end_i"],
+                alt_start_i=row["alt_start_i"],
+                alt_end_i=row["alt_end_i"],
+                cigar=row["cigar"],
+            )
+            for row in rows
+        ]
+
         # TODO: Check that end == transcript sequence length (but length N/A in current hdp)
-        ex0 = 0 if (rows[0]["alt_strand"] == 1) else -1
-        if rows[ex0]["tx_start_i"] != 0:
+        ex0 = 0 if (exons[0].alt_strand == 1) else -1
+        if exons[ex0].tx_start_i != 0:
             msg = (
                 "Alignment is incomplete; cannot use transcript for mapping"
                 f"(tx_ac={tx_ac},alt_ac={alt_ac},alt_aln_method={alt_aln_method})"
             )
             raise HGVSDataNotAvailableError(msg)
-        return rows
+        return exons
 
-    def get_tx_for_gene(self, gene):
+    def get_tx_for_gene(self, gene: str) -> list[TranscriptInfo]:
         """
         return transcript info records for supplied gene, in order of decreasing length
 
         :param gene: HGNC gene name
         :type gene: str
         """
-        return self._fetchall(self._queries["tx_for_gene"], [gene])
+        rows = self._fetchall(self._queries["tx_for_gene"], [gene])
+        return [
+            TranscriptInfo(
+                tx_ac=row["tx_ac"],
+                alt_ac=row["alt_ac"],
+                alt_aln_method=row["alt_aln_method"],
+                cds_start_i=row["cds_start_i"],
+                cds_end_i=row["cds_end_i"],
+                hgnc=row["hgnc"],
+            )
+            for row in rows
+        ]
 
-    def get_tx_for_region(self, alt_ac, alt_aln_method, start_i, end_i):
+    def get_tx_for_region(
+        self, alt_ac: str, alt_aln_method: str, start_i: int, end_i: int
+    ) -> list[TranscriptRegionAlignment]:
         """
         return transcripts that overlap given region
 
@@ -340,7 +371,9 @@ class UTABase(Interface):
             alt_ac=alt_ac, start_i=start_i, end_i=end_i, alt_aln_method=alt_aln_method
         )
 
-    def get_alignments_for_region(self, alt_ac, start_i, end_i, alt_aln_method=None):
+    def get_alignments_for_region(
+        self, alt_ac: str, start_i: int, end_i: int, alt_aln_method: str | None = None
+    ) -> list[TranscriptRegionAlignment]:
         """
         return transcripts that overlap given region
 
@@ -350,18 +383,29 @@ class UTABase(Interface):
         :param str alt_aln_method: OPTIONAL alignment method (e.g., splign)
         """
 
-        alignments = self._fetchall(
-            self._queries["alignments_for_region"], [alt_ac, start_i, end_i]
-        )
+        rows = self._fetchall(self._queries["alignments_for_region"], [alt_ac, start_i, end_i])
+        alignments = [
+            TranscriptRegionAlignment(
+                tx_ac=row["tx_ac"],
+                alt_ac=row["alt_ac"],
+                alt_strand=row["alt_strand"],
+                alt_aln_method=row["alt_aln_method"],
+                start_i=row["start_i"],
+                end_i=row["end_i"],
+            )
+            for row in rows
+        ]
         if alt_aln_method is not None:
-            alignments = [a for a in alignments if a["alt_aln_method"] == alt_aln_method]
+            alignments = [a for a in alignments if a.alt_aln_method == alt_aln_method]
         return alignments
 
-    def get_tx_identity_info(self, tx_ac):
+    def get_tx_identity_info(self, tx_ac: str) -> TranscriptIdentityInfo:
         """returns features associated with a single transcript.
 
         :param tx_ac: transcript accession with version (e.g., 'NM_199425.2')
         :type tx_ac: str
+
+        :raises HGVSDataNotAvailableError: if the transcript is not found
 
         # database output
         -[ RECORD 1 ]--+-------------
@@ -378,10 +422,19 @@ class UTABase(Interface):
         if len(rows) == 0:
             msg = f"No transcript definition for (tx_ac={tx_ac})"
             raise HGVSDataNotAvailableError(msg)
-        return rows[0]
+        row = rows[0]
+        return TranscriptIdentityInfo(
+            tx_ac=row["tx_ac"],
+            alt_ac=row["alt_ac"],
+            alt_aln_method=row["alt_aln_method"],
+            cds_start_i=row["cds_start_i"],
+            cds_end_i=row["cds_end_i"],
+            lengths=row["lengths"],
+            hgnc=row["hgnc"],
+        )
 
-    def get_tx_info(self, tx_ac, alt_ac, alt_aln_method):
-        """return a single transcript info for supplied accession (tx_ac, alt_ac, alt_aln_method), or None if not found
+    def get_tx_info(self, tx_ac: str, alt_ac: str, alt_aln_method: str) -> TranscriptInfo:
+        """return a single transcript info for supplied accession (tx_ac, alt_ac, alt_aln_method)
 
         :param tx_ac: transcript accession with version (e.g., 'NM_000051.3')
         :type tx_ac: str
@@ -391,6 +444,9 @@ class UTABase(Interface):
 
         :param alt_aln_method: sequence alignment method (e.g., splign, blat)
         :type alt_aln_method: str
+
+        :raises HGVSDataNotAvailableError: if no such alignment exists
+        :raises HGVSError: if more than one alignment matches
 
         # database output
         -[ RECORD 1 ]--+------------
@@ -407,14 +463,22 @@ class UTABase(Interface):
             msg = f"No tx_info for (tx_ac={tx_ac},alt_ac={alt_ac},alt_aln_method={alt_aln_method})"
             raise HGVSDataNotAvailableError(msg)
         if len(rows) == 1:
-            return rows[0]
+            row = rows[0]
+            return TranscriptInfo(
+                tx_ac=row["tx_ac"],
+                alt_ac=row["alt_ac"],
+                alt_aln_method=row["alt_aln_method"],
+                cds_start_i=row["cds_start_i"],
+                cds_end_i=row["cds_end_i"],
+                hgnc=row["hgnc"],
+            )
         msg = (
             f"Multiple ({len(rows)}) replies for tx_info(tx_ac="
             f"{tx_ac},alt_ac={alt_ac},alt_aln_method={alt_aln_method})"
         )
         raise HGVSError(msg)
 
-    def get_tx_mapping_options(self, tx_ac):
+    def get_tx_mapping_options(self, tx_ac: str) -> list[TranscriptMappingOption]:
         """Return all transcript alignment sets for a given transcript
         accession (tx_ac); returns empty list if transcript does not
         exist.  Use this method to discovery possible mapping options
@@ -441,27 +505,33 @@ class UTABase(Interface):
 
         """
         rows = self._fetchall(self._queries["tx_mapping_options"], [tx_ac])
-        return rows
+        return [
+            TranscriptMappingOption(
+                tx_ac=row["tx_ac"], alt_ac=row["alt_ac"], alt_aln_method=row["alt_aln_method"]
+            )
+            for row in rows
+        ]
 
-    def get_similar_transcripts(self, tx_ac):
+    def get_similar_transcripts(self, tx_ac: str) -> list[TranscriptSimilarity]:
         """Return a list of transcripts that are similar to the given
         transcript, with relevant similarity criteria.
 
         >> sim_tx = hdp.get_similar_transcripts('NM_001285829.1')
-        >> dict(sim_tx[0])
-        { 'cds_eq': False,
-        'cds_es_fp_eq': False,
-        'es_fp_eq': True,
-        'tx_ac1': 'NM_001285829.1',
-        'tx_ac2': 'ENST00000498907' }
+        >> sim_tx[0]
+        TranscriptSimilarity(tx_ac1='NM_001285829.1', tx_ac2='ENST00000498907',
+                             hgnc_eq=True, cds_eq=False, es_fp_eq=True,
+                             cds_es_fp_eq=False, cds_exon_lengths_fp_eq=False)
 
         where:
 
+        * hgnc_eq means that the transcripts have the same HGNC gene symbol
         * cds_eq means that the CDS sequences are identical
         * es_fp_eq means that the full exon structures are identical
           (i.e., incl. UTR)
         * cds_es_fp_eq means that the cds-clipped portions of the exon
           structures are identical (i.e., ecluding. UTR)
+        * cds_exon_lengths_fp_eq means that the cds-clipped exon lengths
+          are identical
         * Hint: "es" = "exon set", "fp" = "fingerprint", "eq" = "equal"
 
         "exon structure" refers to the start and end coordinates on a
@@ -473,7 +543,18 @@ class UTABase(Interface):
         """
 
         rows = self._fetchall(self._queries["tx_similar"], [tx_ac])
-        return rows
+        return [
+            TranscriptSimilarity(
+                tx_ac1=row["tx_ac1"],
+                tx_ac2=row["tx_ac2"],
+                hgnc_eq=row["hgnc_eq"],
+                cds_eq=row["cds_eq"],
+                es_fp_eq=row["es_fp_eq"],
+                cds_es_fp_eq=row["cds_es_fp_eq"],
+                cds_exon_lengths_fp_eq=row["cds_exon_lengths_fp_eq"],
+            )
+            for row in rows
+        ]
 
     def get_pro_ac_for_tx_ac(self, tx_ac):
         """Return the (single) associated protein accession for a given transcript
