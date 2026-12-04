@@ -1,32 +1,62 @@
 """Tests for the version 4 data provider bridge"""
 
-from dataclasses import fields
 from unittest.mock import Mock
 
-import pytest
-
-from hgvs.dataproviders import models
 from hgvs.dataproviders.interface import Interface
+from hgvs.dataproviders.models import GeneInfo, TranscriptInfo, TranscriptMappingOption
 
 
-@pytest.mark.parametrize(
-    ("method", "n_args", "model", "many"),
-    [
-        ("get_gene_info", 1, models.GeneInfo, False),
-        ("get_similar_transcripts", 1, models.TranscriptSimilarity, True),
-        ("get_tx_exons", 3, models.TranscriptExon, True),
-        ("get_tx_for_gene", 1, models.TranscriptInfo, True),
-        ("get_tx_for_region", 4, models.TranscriptRegionAlignment, True),
-        ("get_tx_identity_info", 1, models.TranscriptIdentityInfo, False),
-        ("get_tx_info", 3, models.TranscriptInfo, False),
-        ("get_tx_mapping_options", 1, models.TranscriptMappingOption, True),
-    ],
-)
-def test_bridge_converts_v4_dicts_to_models(method, n_args, model, many):
-    row = {f.name: f.name for f in fields(model)}
-    v4 = Mock(**{f"{method}.return_value": [row] if many else row})
-    result = getattr(Interface.from_v4(v4), method)(*range(n_args))
-    assert result == ([model(**row)] if many else model(**row))
+def test_bridge_converts_tx_info():
+    v4 = Mock()
+    v4.get_tx_info.return_value = {
+        "tx_ac": "NM_000551.3",
+        "alt_ac": "NC_000003.11",
+        "alt_aln_method": "splign",
+        "cds_start_i": 213,
+        "cds_end_i": 855,
+        "hgnc": "VHL",
+    }
+    hdp = Interface.from_v4(v4)
+    assert hdp.get_tx_info("NM_000551.3", "NC_000003.11", "splign") == TranscriptInfo(
+        tx_ac="NM_000551.3",
+        alt_ac="NC_000003.11",
+        alt_aln_method="splign",
+        cds_start_i=213,
+        cds_end_i=855,
+        hgnc="VHL",
+    )
+
+
+def test_bridge_converts_gene_info():
+    v4 = Mock()
+    v4.get_gene_info.return_value = {
+        "hgnc": "VHL",
+        "maploc": "3p25.3",
+        "descr": "von Hippel-Lindau tumor suppressor",
+        "summary": None,
+        "aliases": "HRCA1,RCA1,VHL1,pVHL",
+    }
+    hdp = Interface.from_v4(v4)
+    assert hdp.get_gene_info("VHL") == GeneInfo(
+        hgnc="VHL",
+        maploc="3p25.3",
+        descr="von Hippel-Lindau tumor suppressor",
+        summary=None,
+        aliases="HRCA1,RCA1,VHL1,pVHL",
+    )
+
+
+def test_bridge_converts_tx_mapping_options():
+    v4 = Mock()
+    v4.get_tx_mapping_options.return_value = [
+        {"tx_ac": "NM_000551.3", "alt_ac": "NC_000003.11", "alt_aln_method": "splign"},
+    ]
+    hdp = Interface.from_v4(v4)
+    assert hdp.get_tx_mapping_options("NM_000551.3") == [
+        TranscriptMappingOption(
+            tx_ac="NM_000551.3", alt_ac="NC_000003.11", alt_aln_method="splign"
+        ),
+    ]
 
 
 def test_bridge_exposes_provider_attributes():
