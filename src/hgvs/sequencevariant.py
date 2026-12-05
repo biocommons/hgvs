@@ -22,7 +22,11 @@ class SequenceVariant:
 
     @property
     def is_uncertain(self):
-        """Whether the variant or any of its components are uncertain."""
+        """Whether the variant or any of its components are uncertain.
+
+        This includes uncertainty in the position and edit even when
+        the PosEdit's own bracket-formatting flag is false.
+        """
         if self.posedit is None:
             return True  # e.g. p.?
         pos = getattr(self.posedit, "pos", None)
