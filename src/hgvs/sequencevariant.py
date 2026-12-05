@@ -20,6 +20,19 @@ class SequenceVariant:
     posedit = attr.ib()
     gene = attr.ib(default=None)
 
+    @property
+    def is_uncertain(self):
+        """Whether the variant or any of its components are uncertain."""
+        if self.posedit is None:
+            return True  # e.g. p.?
+        pos = getattr(self.posedit, "pos", None)
+        edit = getattr(self.posedit, "edit", None)
+        return bool(
+            getattr(self.posedit, "uncertain", False)
+            or getattr(pos, "is_uncertain", False)
+            or getattr(edit, "uncertain", False)
+        )
+
     def format(self, conf=None):
         """Formatting the stringification of sequence variants
 
