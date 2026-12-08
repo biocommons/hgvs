@@ -3,4 +3,3 @@ clog format: 1; -*-outline-*-
 Changes since 0.4.10 (2016-09-13).
 ** Other Changes
 *** fixed #357: reenable parsing of sequence with inversion (backed out #340) [881c58dda474]
-

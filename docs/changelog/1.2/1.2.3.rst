@@ -8,4 +8,3 @@ Bug Fixes
 $$$$$$$$$$
 
 * Fixes `#474 <https://github.com/biocommons/hgvs/issues/474/>`_, fixes `#492 <https://github.com/biocommons/hgvs/issues/492/>`_: correct for stop gain located at termination codon
-

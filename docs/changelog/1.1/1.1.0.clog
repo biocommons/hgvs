@@ -15,7 +15,7 @@ Continuous integration tests are now performed against Python 2.7,
 *** Handle the `cds_{start,end} is None` case explicitly, since None is not comparable to ints in python 3+. [13de480978de]
 *** Merged Python 3 support [deb08ea1f6fa]. Big thanks to Lucas Wiman and Counsyl for contributing Python 3 support!
 ** Other Changes
-*** explicitly set and test _conn in UTA_postgresql.__init__. [faf5f37b77cd] Avoids sporadic errors during runtime shutdown in Python 3 (presumably due to non-deterministic object destruction order) 
+*** explicitly set and test _conn in UTA_postgresql.__init__. [faf5f37b77cd] Avoids sporadic errors during runtime shutdown in Python 3 (presumably due to non-deterministic object destruction order)
 ** Internal and Developer Changes
 *** Added AssemblyMapper._fetch_TranscriptMapper() convenience method [cd2f21f2f8b3]
 *** Closed #343: Migrate from nose to pytest+tox [@lucaswiman] [b2263aed8ca0]. hgvs is now tested with tox in Python 2.7 and 3.5 environments.

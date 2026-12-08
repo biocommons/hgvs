@@ -185,6 +185,3 @@ components of the variant and see the effects immediately.
 .. parsed-literal::
 
     'NM_01234.5:c.200-6_*22A>T'
-
-
-
