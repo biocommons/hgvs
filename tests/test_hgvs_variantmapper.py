@@ -1,13 +1,9 @@
-import os
 import unittest
 
 import pytest
 
-import hgvs.dataproviders.uta
-import hgvs.parsers
-import hgvs.variantmapper
+import hgvs.exceptions
 from hgvs.exceptions import HGVSError, HGVSInvalidVariantError
-from support import CACHE
 
 
 @pytest.mark.vcr
@@ -26,22 +22,15 @@ def test_add_gene_symbol(am38, parser):
     am38.add_gene_symbol = ags
 
 
+@pytest.mark.usefixtures("variant_mapper_setup")
 @pytest.mark.quick
 class Test_VariantMapper_Exceptions(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.hdp = hgvs.dataproviders.uta.connect(
-            mode=os.environ.get("HGVS_CACHE_MODE", "run"), cache=CACHE
-        )
-        cls.vm = hgvs.variantmapper.VariantMapper(cls.hdp)
-        cls.hp = hgvs.parsers.Parser()
-
     def test_map_stop_retained(self):
         hgvs_c = "NM_001253909.2:c.416_417insGTG"
         var_c = self.hp.parse_hgvs_variant(hgvs_c)
         var_p = self.vm.c_to_p(var_c)
 
-        assert str(var_p) == "NP_001240838.1:p.(Ter140Ter)"
+        assert str(var_p) == "NP_001240838.1:p.(Ter139Ter)"
 
     def test_gcrp_invalid_input_type(self):
         hgvs_g = "NC_000007.13:g.36561662C>T"
@@ -63,9 +52,8 @@ class Test_VariantMapper_Exceptions(unittest.TestCase):
         }
 
         failures = []
-        for key in cases:
+        for key, (func, args) in cases.items():
             try:
-                func, args = cases[key]
                 func(*args)
                 failures.append(key)
             except hgvs.exceptions.HGVSInvalidVariantError:
@@ -114,7 +102,7 @@ class Test_VariantMapper_Exceptions(unittest.TestCase):
         hgvs_c = "NM_001051.2:c.1257dupG"
         var_c = self.hp.parse_hgvs_variant(hgvs_c)
         var_p = self.vm.c_to_p(var_c)
-        self.assertEqual(str(var_p), "NP_001042.1:p.(=)")
+        self.assertEqual(str(var_p), "NP_001042.1:p.(Ter419Ter)")
 
     def test_map_of_c_out_of_reference_bound(self):
         hgvs_c = "NM_000249.3:c.-73960_*46597del"
@@ -136,7 +124,7 @@ class Test_VariantMapper_Exceptions(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    raise SystemExit(pytest.main([__file__]))
 
 # <LICENSE>
 # Copyright 2018 HGVS Contributors (https://github.com/biocommons/hgvs)

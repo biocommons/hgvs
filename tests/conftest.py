@@ -74,6 +74,12 @@ def pytest_report_header(config):  # noqa: ARG001
 
 
 @pytest.fixture(scope="class")
+def variant_mapper_setup(request, vm, parser):
+    request.cls.vm = vm
+    request.cls.hp = parser
+
+
+@pytest.fixture(scope="class")
 def kitchen_sink_setup(request, hdp, parser, am37, am38):
     """
     Adds common fixtures to an instance passed via request.cls.

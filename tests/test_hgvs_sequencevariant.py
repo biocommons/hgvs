@@ -141,7 +141,7 @@ class Test_SequenceVariant:
         assert str(v4) == "NC_000005.9:g.(90136803_90136804)_(90159675)dup"
 
     @pytest.mark.parametrize(
-        "hgvs_g, start_uncertain, stop_uncertain, hgvs_n, hgvs_c",
+        ("hgvs_g", "start_uncertain", "stop_uncertain", "hgvs_n", "hgvs_c"),
         [
             (
                 "NC_000009.11:g.108337304_(108337428_?)del",
@@ -190,7 +190,7 @@ class Test_SequenceVariant:
         assert var_g_norm.posedit.edit.type == "dup"
 
     @pytest.mark.parametrize(
-        "hgvs_g, hgvs_n, hgvs_c",
+        ("hgvs_g", "hgvs_n", "hgvs_c"),
         [
             (
                 "NC_000005.9:g.(90136803_90144453)_(90159675_90261231)dup",
@@ -221,7 +221,7 @@ class Test_SequenceVariant:
         assert hgvs_c == str(var_c)
 
     @pytest.mark.parametrize(
-        "clinvar_id, event_type, clinvar_hgvs_g, clinvar_hgvs_c",
+        ("clinvar_id", "event_type", "clinvar_hgvs_g", "clinvar_hgvs_c"),
         [
             (
                 11692,

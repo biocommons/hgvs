@@ -3,7 +3,7 @@ clog format: 1; -*-outline-*-
 Changes since 0.3.7 (2015-06-23). See issues at milestone:0.4.0.
 
 ** Special Attention
-*** #227: x_to_r and r_to_x methods were renamed to x_to_n and n_to_x as part of support for non-coding transcripts. 
+*** #227: x_to_r and r_to_x methods were renamed to x_to_n and n_to_x as part of support for non-coding transcripts.
 *** #231: The UTA data provider will use a recently updated database by default (uta_20150827).  Clients with custom configurations should use postgresql://anonymous:anonymous@uta.biocommons.org/uta/uta_20150827. (Note the change of hostname, username, and password as well; see Deprecations.)
 *** #238: Most methods now raise HGVSDataNotAvailableError when expected data is not available. Previously, None was returned for some methods.
 *** #244: Removed cache_transcripts argument from VariantMapper. This argument was deprecated in 0.3.0 and is now obsolete. Dataproviders are now expected to cache data.
@@ -21,9 +21,9 @@ Changes since 0.3.7 (2015-06-23). See issues at milestone:0.4.0.
 *** #44: Added variant normalization and use during mapping. Thanks to Meng Wang and Kevin Jacobs for contributions. (pull request #17)
 *** #168: EasyVariantMapper supports replacing the reference sequence during mapping and enabled by default.
 *** #227: Implement initial support for non-coding transcripts.
-*** #230: Allow full IUPAC for NA and AA, with tests. Previously, the grammar admitted only ACGTU. 
+*** #230: Allow full IUPAC for NA and AA, with tests. Previously, the grammar admitted only ACGTU.
 *** #233: Added get_similar_transcripts() to data UTA provider to expose UTA's tx_similarity view.
-*** #234, #241: Preferentially use transcript-protein accession associations from RefSeq when mapping c. to p. variants. Previously, when multiple protein accessions were associated with a single distinct sequence, the p. accession was arbitrary. 
+*** #234, #241: Preferentially use transcript-protein accession associations from RefSeq when mapping c. to p. variants. Previously, when multiple protein accessions were associated with a single distinct sequence, the p. accession was arbitrary.
 *** #236, #240: Added seqfetcher.SeqFetcher to fetch sequences from NCBI & Ensembl
 *** #250: Implemented configuration module; hgvs.global_config is initialized once and available globally
 *** #251: Parens now optional around p. edits; default is enabled per HGVS spec (hgvs.global_config.mapping.inferred_p_is_uncertain)

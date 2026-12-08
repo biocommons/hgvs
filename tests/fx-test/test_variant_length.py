@@ -11,7 +11,7 @@ from support import CACHE
 class Test_VariantLengths(unittest.TestCase):
     """test length_change method for all variant types and cases"""
 
-    success_tests = [
+    success_tests = (
         # class AAExt(Edit),
         ("NP_000040.1:p.Ter314Trpext*45", 45),
         ("NP_000040.1:p.Met1ext-12", 12),
@@ -56,11 +56,9 @@ class Test_VariantLengths(unittest.TestCase):
         ("NM_000314.4:c.1C=", 0),
         ("NM_000314.4:c.1_2CC=", 0),
         ("NM_000314.4:c.1_2delinsCC", 0),
-    ]
+    )
 
-    error_tests = [
-        "NM_003777.3:c.13552_*36del57",
-    ]
+    error_tests = ("NM_003777.3:c.13552_*36del57",)
 
     @classmethod
     def setUpClass(cls):

@@ -1,4 +1,6 @@
+import ast
 import csv
+from pathlib import Path
 
 # Mock test input source
 
@@ -71,14 +73,14 @@ class MockInputSource:
         :return dictionary of accession_number to sequence tags
         """
         result = {}
-        with open(in_file) as f:
+        with Path(in_file).open() as f:
             reader = csv.DictReader(f, delimiter="\t")
             for row in reader:
                 result[row["accession"]] = {
                     "transcript_sequence": row["transcript_sequence"],
                     "cds_start_i": int(row["cds_start_i"]),
                     "cds_end_i": int(row["cds_end_i"]),
-                    "lengths": eval(row["lengths"]),
+                    "lengths": ast.literal_eval(row["lengths"]),
                 }
 
         return result
