@@ -1,13 +1,9 @@
-import os
 import unittest
 
 import pytest
 
-import hgvs.dataproviders.uta
-import hgvs.parsers
-import hgvs.variantmapper
+import hgvs.exceptions
 from hgvs.exceptions import HGVSError, HGVSInvalidVariantError
-from support import CACHE
 
 
 @pytest.mark.vcr
@@ -26,15 +22,9 @@ def test_add_gene_symbol(am38, parser):
     am38.add_gene_symbol = ags
 
 
+@pytest.mark.usefixtures("variant_mapper_setup")
 @pytest.mark.quick
 class Test_VariantMapper_Exceptions(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.hdp = hgvs.dataproviders.uta.connect(
-            mode=os.environ.get("HGVS_CACHE_MODE", "run"), cache=CACHE
-        )
-        cls.vm = hgvs.variantmapper.VariantMapper(cls.hdp)
-        cls.hp = hgvs.parsers.Parser()
 
     def test_map_stop_retained(self):
         hgvs_c = "NM_001253909.2:c.416_417insGTG"
@@ -136,7 +126,7 @@ class Test_VariantMapper_Exceptions(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    raise SystemExit(pytest.main([__file__]))
 
 # <LICENSE>
 # Copyright 2018 HGVS Contributors (https://github.com/biocommons/hgvs)
