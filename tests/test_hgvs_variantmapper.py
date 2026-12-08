@@ -25,7 +25,6 @@ def test_add_gene_symbol(am38, parser):
 @pytest.mark.usefixtures("variant_mapper_setup")
 @pytest.mark.quick
 class Test_VariantMapper_Exceptions(unittest.TestCase):
-
     def test_map_stop_retained(self):
         hgvs_c = "NM_001253909.2:c.416_417insGTG"
         var_c = self.hp.parse_hgvs_variant(hgvs_c)
@@ -53,9 +52,8 @@ class Test_VariantMapper_Exceptions(unittest.TestCase):
         }
 
         failures = []
-        for key in cases:
+        for key, (func, args) in cases.items():
             try:
-                func, args = cases[key]
                 func(*args)
                 failures.append(key)
             except hgvs.exceptions.HGVSInvalidVariantError:

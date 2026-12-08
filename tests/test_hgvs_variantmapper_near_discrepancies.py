@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 import pytest
 
@@ -12,15 +13,15 @@ tests_fn = "tests/data/proj-near-disc.tsv"
 
 def read_tests(fn):
     """read tests from tsv file, return iterator of dicts"""
-    fh = open(fn)
-    for line in fh:
-        line = line.strip()
-        if line == "":
-            continue
-        if line.startswith("#"):
-            continue
-        dt, lt, var, exp = line.split()
-        yield {"disc_type": dt, "loc_type": lt, "variant": var, "expected": exp}
+    with Path(fn).open() as fh:
+        for raw in fh:
+            line = raw.strip()
+            if line == "":
+                continue
+            if line.startswith("#"):
+                continue
+            dt, lt, var, exp = line.split()
+            yield {"disc_type": dt, "loc_type": lt, "variant": var, "expected": exp}
 
 
 hp = hgvs.parsers.Parser()
@@ -32,7 +33,7 @@ tests = list(read_tests(tests_fn))
 params = [(t["variant"], t["expected"], t["loc_type"] + " " + t["disc_type"]) for t in tests]
 
 
-@pytest.mark.parametrize("variant,expected,description", params)
+@pytest.mark.parametrize(("variant", "expected", "description"), params)
 def test_projection_near_discrepancies(variant, expected, description):
     var_n = hp.parse_hgvs_variant(variant)
     var_g = am38.n_to_g(var_n)
