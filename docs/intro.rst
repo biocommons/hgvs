@@ -128,6 +128,5 @@ Describing structural changes by extending HGVS sequence variation nomenclature.
 
 A formalized description of the standard human variant nomenclature in Extended Backus-Naur Form.
   | Laros, J. F. J., Blavier, A., den Dunnen, J. T., & Taschner, P. E. M.
-  | BMC Bioinformatics, 12 Suppl 4(Suppl 4), S5. (2011). 
+  | BMC Bioinformatics, 12 Suppl 4(Suppl 4), S5. (2011).
   | http://www.ncbi.nlm.nih.gov/pubmed/21992071
-

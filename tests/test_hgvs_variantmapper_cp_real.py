@@ -63,7 +63,7 @@ class TestHgvsCToPReal(unittest.TestCase):
             try:
                 var_c = self._hp.parse_hgvs_variant(hgvsc)
                 var_p = self._hm.c_to_p(
-                    var_c, hgvsp_expected.split(":")[0]
+                    var_c, hgvsp_expected.split(":", maxsplit=1)[0]
                 )  # hack until p.?, p.= etc parse
                 hgvsp_actual = str(var_p)
 
@@ -89,7 +89,7 @@ class TestHgvsCToPReal(unittest.TestCase):
         hgvsp_expected_alternative = "NP_071909.1:p.?"
 
         var_c = self._hp.parse_hgvs_variant(hgvsc)
-        var_p = self._hm.c_to_p(var_c, hgvsp_expected.split(":")[0])
+        var_p = self._hm.c_to_p(var_c, hgvsp_expected.split(":", maxsplit=1)[0])
 
         default_format_p = var_p.format()
         assert hgvsp_expected == default_format_p

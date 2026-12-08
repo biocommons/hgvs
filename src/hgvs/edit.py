@@ -302,7 +302,7 @@ class AARefAlt(Edit):
 @attr.s(slots=True)
 class AASub(AARefAlt):
     def format(self, conf=None):
-        p_3_letter, p_term_asterisk, p_init_met = self._format_config_aa(conf)
+        p_3_letter, p_term_asterisk, _p_init_met = self._format_config_aa(conf)
 
         if p_3_letter:
             s = aa1_to_aa3(self.alt) if self.alt != "?" else self.alt
@@ -335,7 +335,7 @@ class AAFs(Edit):
         self.alt = aa_to_aa1(self.alt)
 
     def format(self, conf=None):
-        p_3_letter, p_term_asterisk, p_init_met = self._format_config_aa(conf)
+        p_3_letter, p_term_asterisk, _p_init_met = self._format_config_aa(conf)
 
         st_length = self.length or ""
         if p_3_letter:
@@ -380,7 +380,7 @@ class AAExt(Edit):
         self.aaterm = aa_to_aa1(self.aaterm)
 
     def format(self, conf=None):
-        p_3_letter, p_term_asterisk, p_init_met = self._format_config_aa(conf)
+        p_3_letter, p_term_asterisk, _p_init_met = self._format_config_aa(conf)
 
         st_alt = self.alt or ""
         st_length = self.length or ""

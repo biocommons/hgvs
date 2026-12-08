@@ -16,13 +16,13 @@ class RefTranscriptData:
         tx_info = hdp.get_tx_identity_info(tx_ac)
         tx_seq = hdp.get_seq(tx_ac)
 
-        if tx_info is None or tx_seq is None:
+        if tx_seq is None:
             msg = f"Missing transcript data for accession: {tx_ac}"
             raise HGVSDataNotAvailableError(msg)
 
         # use 1-based hgvs coords
-        cds_start = tx_info["cds_start_i"] + 1
-        cds_stop = tx_info["cds_end_i"]
+        cds_start = tx_info.cds_start_i + 1
+        cds_stop = tx_info.cds_end_i
 
         tx_seq_to_translate = tx_seq[cds_start - 1 : cds_stop]
         # Complete a partial stop codon (T or TA at the CDS end) with poly(A) bases.
@@ -65,9 +65,9 @@ class RefTranscriptData:
             # This is expected for some accessions that may not be available
             _logger.debug("Could not fetch reference protein sequence for %s: %s", pro_ac, e)
 
-        exon_start_positions = [-tx_info["cds_start_i"]]
-        exon_end_positions = [exon_start_positions[0] + tx_info["lengths"][0]]
-        for exon_length in tx_info["lengths"][1:]:
+        exon_start_positions = [-tx_info.cds_start_i]
+        exon_end_positions = [exon_start_positions[0] + tx_info.lengths[0]]
+        for exon_length in tx_info.lengths[1:]:
             exon_start_positions.append(exon_end_positions[-1] + 1)
             exon_end_positions.append(exon_end_positions[-1] + exon_length)
 

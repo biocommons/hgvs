@@ -1,15 +1,15 @@
-import os
 import unittest
+from pathlib import Path
 
 import hgvs.parsers
-import hgvs.utils.altseqbuilder as altseqbuilder
 import support.mock_input_source as mock_input_data_source
+from hgvs.utils import altseqbuilder
 from hgvs.utils.reftranscriptdata import RefTranscriptData
 
 
 class TestAltSeqBuilder(unittest.TestCase):
     # root sequence = ""
-    fn = os.path.join(os.path.dirname(__file__), "data", "sanity_cp.tsv")
+    fn = Path(__file__).parent / "data" / "sanity_cp.tsv"
     _datasource = mock_input_data_source.MockInputSource(fn)
     _parser = hgvs.parsers.Parser()
 

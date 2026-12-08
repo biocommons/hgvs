@@ -20,4 +20,3 @@ latter are now deprecated and will be removed in the next release.
 
 ** New Features
 *** Closes #208: Rewrite coordination mapping to provide better support for projecting variants in the vicinity of transcript-alignment gaps.
-
