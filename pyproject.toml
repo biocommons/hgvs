@@ -206,6 +206,8 @@ fixable = [
   "UP"
 ]
 ignore = [
+  # A003: `format(conf)` is a public method on many classes; renaming breaks the API (#975)
+  "A003",
   "E111",
   "E114",
   "E117",
@@ -214,6 +216,8 @@ ignore = [
   "N801",
   "N802",
   "PLR0913",
+  # PLR0917: making args keyword-only breaks public positional signatures (#975)
+  "PLR0917",
   "RET504",
   "S321",
   "W191",

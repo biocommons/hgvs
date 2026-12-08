@@ -72,17 +72,16 @@ class AltSeqToHgvsp:
                 variants.append({"start": start, "ins": "*", "del": "*"})
                 self._is_frameshift = False
                 do_delins = False
-            elif self._is_substitution:
-                if len(self._ref_seq) == len(self._alt_seq):
-                    diff_pos = [
-                        (i, self._ref_seq[i], self._alt_seq[i])
-                        for i in range(len(self._ref_seq))
-                        if self._ref_seq[i] != self._alt_seq[i]
-                    ]
-                    if len(diff_pos) == 1:
-                        (start, deletion, insertion) = diff_pos[0]
-                        variants.append({"start": start + 1, "ins": insertion, "del": deletion})
-                        do_delins = False
+            elif self._is_substitution and len(self._ref_seq) == len(self._alt_seq):
+                diff_pos = [
+                    (i, self._ref_seq[i], self._alt_seq[i])
+                    for i in range(len(self._ref_seq))
+                    if self._ref_seq[i] != self._alt_seq[i]
+                ]
+                if len(diff_pos) == 1:
+                    (start, deletion, insertion) = diff_pos[0]
+                    variants.append({"start": start + 1, "ins": insertion, "del": deletion})
+                    do_delins = False
 
             if do_delins:
                 if self._alt_data.is_frameshift:
