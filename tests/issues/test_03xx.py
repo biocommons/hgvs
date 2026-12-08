@@ -1,6 +1,3 @@
-import os
-import unittest
-
 import pytest
 
 import hgvs.alignmentmapper
@@ -17,29 +14,11 @@ from hgvs.exceptions import (
     HGVSError,
     HGVSInvalidVariantError,
 )
-from support import CACHE
+from support.issues import IssuesTestCase
 
 
 @pytest.mark.issues
-class Test_Issues(unittest.TestCase):
-    @classmethod
-    def setUpClass(self):
-        self.hdp = hgvs.dataproviders.uta.connect(
-            mode=os.environ.get("HGVS_CACHE_MODE", "run"), cache=CACHE
-        )
-        self.vm = hgvs.variantmapper.VariantMapper(self.hdp, replace_reference=False)
-        self.vm_rr = hgvs.variantmapper.VariantMapper(self.hdp, replace_reference=True)
-        self.hp = hgvs.parsers.Parser()
-        self.hn = hgvs.normalizer.Normalizer(self.hdp)
-        self.hv = hgvs.validator.IntrinsicValidator()
-        self.am37 = hgvs.assemblymapper.AssemblyMapper(
-            self.hdp, replace_reference=True, assembly_name="GRCh37", alt_aln_method="splign"
-        )
-        self.am38 = hgvs.assemblymapper.AssemblyMapper(
-            self.hdp, replace_reference=True, assembly_name="GRCh38", alt_aln_method="splign"
-        )
-        self.vn = hgvs.normalizer.Normalizer(self.hdp, shuffle_direction=3, cross_boundaries=True)
-
+class Test_Issues(IssuesTestCase):
     def test_307_validator_rejects_valid_interval(self):
         # https://github.com/biocommons/hgvs/issues/307/
         # before fix, raises error; after fix, should pass

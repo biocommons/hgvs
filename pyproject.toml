@@ -175,7 +175,8 @@ testpaths = ["tests"]
 
 [tool.ruff]
 # docs/conf.py: Sphinx config conventions (e.g., `copyright`) conflict with lint rules
-extend-exclude = ["docs/conf.py", "src/hgvs/parsers/generated"]
+# examples/, misc/: unmaintained scratch material, not linted (#975)
+extend-exclude = ["docs/conf.py", "examples", "misc", "src/hgvs/parsers/generated"]
 force-exclude = true  # honor excludes for files passed explicitly (pre-commit)
 line-length = 100
 src = ["src", "tests"]
@@ -187,24 +188,9 @@ preview = true
 quote-style = "double"
 
 [tool.ruff.lint]
-fixable = [
-  "B",
-  "C4",
-  "D",
-  "EM",
-  "F401",
-  "F541",
-  "I",
-  "PERF",
-  "PIE",
-  "PT",
-  "RET",
-  "RSE",
-  "RUF",
-  "SIM",
-  "UP"
-]
 ignore = [
+  # A003: `format(conf)` is a public method on many classes; renaming breaks the API (#975)
+  "A003",
   "E111",
   "E114",
   "E117",
@@ -213,6 +199,8 @@ ignore = [
   "N801",
   "N802",
   "PLR0913",
+  # PLR0917: making args keyword-only breaks public positional signatures (#975)
+  "PLR0917",
   "RET504",
   "S321",
   "W191",
@@ -262,7 +250,10 @@ select = [
 # tracked effort rather than fixing piecemeal whenever an unrelated
 # change happens to touch one of these files.
 # See https://github.com/biocommons/hgvs/issues/850.
-"tests/*" = ["PLR2004", "PT009", "PT027", "S101"]
+# ARG002: fixtures requested for side effects; PLR0912/PLR0915: long
+# table-driven tests; S108: fake /tmp paths that are never opened (#975).
+# EM101/TRY003: tests raise ad-hoc exceptions with literal messages.
+"tests/*" = ["ARG002", "EM101", "PLR0912", "PLR0915", "PLR2004", "PT009", "PT027", "S101", "S108", "TRY003"]
 # S101: cds_start_i/cds_end_i come only from hdp.get_tx_info/
 # get_tx_identity_info (data-provider dicts), never from caller-
 # supplied variant data; guards the data-provider contract's internal

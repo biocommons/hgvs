@@ -29,6 +29,14 @@ class AltSeqToHgvsp:
         self._ref_seq = self._ref_data.aa_sequence
         self._alt_seq = self._alt_data.aa_sequence
         self._is_frameshift = self._alt_data.is_frameshift
+        # An edit that shifts the reading frame is only described as a frameshift (``fs``)
+        # when the C-terminus changes too. If the protein is unchanged, or the alt protein
+        # terminates at the reference stop position, it is described by its changed residues
+        # (=, sub, delins). A missing stop counts as moved: the new C-terminus is unknown.
+        # (aa sequences are str, or an empty list when there is no protein)
+        alt_stop = "".join(self._alt_seq).find("*")
+        stop_moved = alt_stop == -1 or alt_stop != "".join(self._ref_seq).find("*")
+        self._describe_as_fs = self._is_frameshift and stop_moved and self._alt_seq != self._ref_seq
         self._frameshift_start = self._alt_data.frameshift_start
         self._is_substitution = self._alt_data.is_substitution
         self._is_ambiguous = self._alt_data.is_ambiguous
@@ -64,28 +72,25 @@ class AltSeqToHgvsp:
                     start = ""
                     deletion = ""
                     insertion = ""
-                    self._is_frameshift = False
                 variants.append({"start": start, "ins": insertion, "del": deletion})
                 do_delins = False
             elif self._alt_seq[: self._alt_seq.find("*") + 1] == self._ref_seq:
                 start = len(self._ref_seq)
                 variants.append({"start": start, "ins": "*", "del": "*"})
-                self._is_frameshift = False
                 do_delins = False
-            elif self._is_substitution:
-                if len(self._ref_seq) == len(self._alt_seq):
-                    diff_pos = [
-                        (i, self._ref_seq[i], self._alt_seq[i])
-                        for i in range(len(self._ref_seq))
-                        if self._ref_seq[i] != self._alt_seq[i]
-                    ]
-                    if len(diff_pos) == 1:
-                        (start, deletion, insertion) = diff_pos[0]
-                        variants.append({"start": start + 1, "ins": insertion, "del": deletion})
-                        do_delins = False
+            elif self._is_substitution and len(self._ref_seq) == len(self._alt_seq):
+                diff_pos = [
+                    (i, self._ref_seq[i], self._alt_seq[i])
+                    for i in range(len(self._ref_seq))
+                    if self._ref_seq[i] != self._alt_seq[i]
+                ]
+                if len(diff_pos) == 1:
+                    (start, deletion, insertion) = diff_pos[0]
+                    variants.append({"start": start + 1, "ins": insertion, "del": deletion})
+                    do_delins = False
 
             if do_delins:
-                if self._alt_data.is_frameshift:
+                if self._describe_as_fs:
                     start = self._alt_data.variant_start_aa - 1
                     while self._ref_seq[start] == self._alt_seq[start]:
                         start += 1
@@ -102,7 +107,16 @@ class AltSeqToHgvsp:
                         start += 1
                     offset = start + abs(delta)
 
-                    if delta > 0:  # net insertion
+                    if start < len(self._ref_seq) - 1 and self._is_stop_lost():
+                        # Residues before the stop codon change and translation reads
+                        # through to a new stop. Describe everything from the first changed
+                        # residue through both stops (e.g. Ser658_Ter659delinsLys...Ter),
+                        # so that the description says the reference stop is lost. Aligning
+                        # the new stop with the reference one would hide that (#941).
+                        insertion = list(self._alt_seq[start:])
+                        deletion = list(self._ref_seq[start:])
+                        ref_sub = alt_sub = ""
+                    elif delta > 0:  # net insertion
                         insertion = list(self._alt_seq[start:offset])
                         deletion = []
                         ref_sub = self._ref_seq[start:]
@@ -215,7 +229,7 @@ class AltSeqToHgvsp:
             alt = subst_at_stop_codon
             is_ext = True
 
-        elif self._is_frameshift:  # frameshift
+        elif self._describe_as_fs:  # frameshift
             aa_start = aa_end = AAPosition(base=start, aa=deletion[0])
             ref = ""
 
@@ -297,6 +311,27 @@ class AltSeqToHgvsp:
 
         return var_p
 
+    def _is_stop_lost(self):
+        """Whether an in-frame variant loses the reference stop codon and extends the protein
+
+        True when translation of the alt transcript ends at a stop codon downstream of
+        where the reference stop codon lies in the alt transcript, and the alt protein is
+        longer than the reference protein. This is the protein consequence of a stop-loss
+        variant; a variant that hits the stop codon but leaves a protein of the same or
+        shorter length (e.g. one that rebuilds a stop in place) does not count.
+
+        :return True if the reference stop is lost and the protein is extended
+        :rtype bool
+        """
+        if not (self._ref_seq.endswith("*") and self._alt_seq.endswith("*")):
+            return False
+        if len(self._alt_seq) <= len(self._ref_seq):
+            return False
+        # 1-based transcript position of the last base of the stop codon that ends the
+        # alt protein; cds_stop is where the reference stop codon ends in the alt transcript
+        alt_stop_end = self._alt_data.cds_start - 1 + 3 * len(self._alt_seq)
+        return alt_stop_end > self._alt_data.cds_stop
+
     def _check_if_ins_is_dup(self, start, insertion):
         """Helper to identify an insertion as a duplicate
 
@@ -324,6 +359,7 @@ class AltSeqToHgvsp:
         end,
         ref,
         alt,
+        *,
         fsext_len=None,
         is_dup=False,
         acc=None,
@@ -348,7 +384,7 @@ class AltSeqToHgvsp:
                 edit = AASub(ref=ref, alt=alt)
             elif is_ext:
                 edit = AAExt(ref=ref, alt=alt, aaterm="*", length=fsext_len)
-            elif self._is_frameshift:
+            elif self._describe_as_fs:
                 edit = AAFs(ref=ref, alt=alt, length=fsext_len)
             elif is_dup:
                 edit = Dup()
