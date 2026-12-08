@@ -29,6 +29,14 @@ class AltSeqToHgvsp:
         self._ref_seq = self._ref_data.aa_sequence
         self._alt_seq = self._alt_data.aa_sequence
         self._is_frameshift = self._alt_data.is_frameshift
+        # An edit that shifts the reading frame is only described as a frameshift (``fs``)
+        # when the C-terminus changes too. If the protein is unchanged, or the alt protein
+        # terminates at the reference stop position, it is described by its changed residues
+        # (=, sub, delins). A missing stop counts as moved: the new C-terminus is unknown.
+        # (aa sequences are str, or an empty list when there is no protein)
+        alt_stop = "".join(self._alt_seq).find("*")
+        stop_moved = alt_stop == -1 or alt_stop != "".join(self._ref_seq).find("*")
+        self._describe_as_fs = self._is_frameshift and stop_moved and self._alt_seq != self._ref_seq
         self._frameshift_start = self._alt_data.frameshift_start
         self._is_substitution = self._alt_data.is_substitution
         self._is_ambiguous = self._alt_data.is_ambiguous
@@ -64,13 +72,11 @@ class AltSeqToHgvsp:
                     start = ""
                     deletion = ""
                     insertion = ""
-                    self._is_frameshift = False
                 variants.append({"start": start, "ins": insertion, "del": deletion})
                 do_delins = False
             elif self._alt_seq[: self._alt_seq.find("*") + 1] == self._ref_seq:
                 start = len(self._ref_seq)
                 variants.append({"start": start, "ins": "*", "del": "*"})
-                self._is_frameshift = False
                 do_delins = False
             elif self._is_substitution and len(self._ref_seq) == len(self._alt_seq):
                 diff_pos = [
@@ -84,7 +90,7 @@ class AltSeqToHgvsp:
                     do_delins = False
 
             if do_delins:
-                if self._alt_data.is_frameshift:
+                if self._describe_as_fs:
                     start = self._alt_data.variant_start_aa - 1
                     while self._ref_seq[start] == self._alt_seq[start]:
                         start += 1
@@ -223,7 +229,7 @@ class AltSeqToHgvsp:
             alt = subst_at_stop_codon
             is_ext = True
 
-        elif self._is_frameshift:  # frameshift
+        elif self._describe_as_fs:  # frameshift
             aa_start = aa_end = AAPosition(base=start, aa=deletion[0])
             ref = ""
 
@@ -378,7 +384,7 @@ class AltSeqToHgvsp:
                 edit = AASub(ref=ref, alt=alt)
             elif is_ext:
                 edit = AAExt(ref=ref, alt=alt, aaterm="*", length=fsext_len)
-            elif self._is_frameshift:
+            elif self._describe_as_fs:
                 edit = AAFs(ref=ref, alt=alt, length=fsext_len)
             elif is_dup:
                 edit = Dup()
