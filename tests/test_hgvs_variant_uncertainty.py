@@ -4,7 +4,7 @@ from hgvs.parsers import Parser
 
 
 @pytest.mark.parametrize(
-    "text, expected",
+    ("text", "expected"),
     [
         ("NC_000001.10:g.(11_15)_(20_22)dup", True),
         ("NC_000001.10:g.(11_15)_20del", True),
