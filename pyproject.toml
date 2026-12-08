@@ -175,7 +175,8 @@ testpaths = ["tests"]
 
 [tool.ruff]
 # docs/conf.py: Sphinx config conventions (e.g., `copyright`) conflict with lint rules
-extend-exclude = ["docs/conf.py", "src/hgvs/parsers/generated"]
+# examples/, misc/: unmaintained scratch material, not linted (#975)
+extend-exclude = ["docs/conf.py", "examples", "misc", "src/hgvs/parsers/generated"]
 force-exclude = true  # honor excludes for files passed explicitly (pre-commit)
 line-length = 100
 src = ["src", "tests"]

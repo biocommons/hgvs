@@ -56,7 +56,7 @@ cqa: ## Run code quality assessments
 	$(call INFO_MESSAGE, "Checking lock file consistency")
 	uv lock --locked
 	$(call INFO_MESSAGE, "Linting and reformatting files")
-	uv run prek run
+	uv run prek run --all-files
 	$(call INFO_MESSAGE, "Checking for obsolete dependencies")
 	uv run deptry src
 
