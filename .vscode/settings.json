@@ -1,12 +1,12 @@
 {
-    "python.formatting.provider": "black",
-    "python.venvPath": "${workspaceFolder}/venv/",
-    "python.testing.unittestEnabled": false,
-    "python.testing.nosetestsEnabled": false,
-    "python.testing.pytestEnabled": true,
-    "python.testing.pytestArgs": [
-        "--exitfirst",
-        "--verbose"
-    ],
-    "python.analysis.typeCheckingMode": "off"
+  "python.formatting.provider": "black",
+  "python.venvPath": "${workspaceFolder}/venv/",
+  "python.testing.unittestEnabled": false,
+  "python.testing.nosetestsEnabled": false,
+  "python.testing.pytestEnabled": true,
+  "python.testing.pytestArgs": [
+    "--exitfirst",
+    "--verbose"
+  ],
+  "python.analysis.typeCheckingMode": "off"
 }
