@@ -188,23 +188,6 @@ preview = true
 quote-style = "double"
 
 [tool.ruff.lint]
-fixable = [
-  "B",
-  "C4",
-  "D",
-  "EM",
-  "F401",
-  "F541",
-  "I",
-  "PERF",
-  "PIE",
-  "PT",
-  "RET",
-  "RSE",
-  "RUF",
-  "SIM",
-  "UP"
-]
 ignore = [
   # A003: `format(conf)` is a public method on many classes; renaming breaks the API (#975)
   "A003",
