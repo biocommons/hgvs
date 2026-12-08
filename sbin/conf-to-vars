@@ -16,34 +16,30 @@ Multiline config breaks variables. If any are found, they're skipped
 """
 
 import argparse
+import configparser
 import logging
-
-import ConfigParser
+from pathlib import Path
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.WARN)
+    logging.basicConfig(level=logging.WARNING)
     logger = logging.getLogger(__name__)
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "conf_files", nargs="+", help="Configuration files to read in")
+    parser.add_argument("conf_files", nargs="+", help="Configuration files to read in")
     args = parser.parse_args()
 
-    cp = ConfigParser.SafeConfigParser()
+    cp = configparser.ConfigParser()
     for cf in args.conf_files:
-        cp.readfp(open(cf))
+        with Path(cf).open() as fh:
+            cp.read_file(fh)
 
     for s in cp.sections():
         for o in cp.options(s):
             v = cp.get(s, o)
             if "\n" in v:
-                logger.warn(
-                    "option {s}:{o} contains newline; skipping".format(s=s, o=o))
+                logger.warning("option %s:%s contains newline; skipping", s, o)
                 continue
-            print("{s}_{k}={v}".format(
-                s=s.replace("-", "_"),
-                k=o.replace("-", "_"),
-                v=v))
+            print("{s}_{k}={v}".format(s=s.replace("-", "_"), k=o.replace("-", "_"), v=v))
 
 
 # <LICENSE>
