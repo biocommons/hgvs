@@ -19,10 +19,7 @@ def build_tx_cigar(exons, strand):
         return None
 
     # flip orientation of all CIGARs if on - strand
-    if strand == -1:
-        cigars = [_reverse_cigar(e.cigar) for e in exons]
-    else:
-        cigars = [e.cigar for e in exons]
+    cigars = [_reverse_cigar(e.cigar) for e in exons] if strand == -1 else [e.cigar for e in exons]
 
     tx_cigar = [cigars[0]]  # exon 1
     for i in range(1, len(cigars)):  # and intron + exon pairs thereafter
