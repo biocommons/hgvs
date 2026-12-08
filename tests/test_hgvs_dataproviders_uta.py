@@ -14,6 +14,7 @@ import hgvs.location
 import hgvs.posedit
 import hgvs.sequencevariant
 import hgvs.variantmapper
+from hgvs.dataproviders.models import TranscriptMappingOption
 from hgvs.exceptions import HGVSDataNotAvailableError, HGVSError
 from support import CACHE
 
@@ -43,9 +44,8 @@ class UTA_Base:
 
     def test_get_gene_info(self):
         gene_info = self.hdp.get_gene_info("VHL")
-        assert gene_info["hgnc"] == "VHL"
-        assert gene_info["maploc"] == "3p25.3"
-        assert len(gene_info) == 10
+        assert gene_info.hgnc == "VHL"
+        assert gene_info.maploc == "3p25.3"
 
     def test_get_tx_exons(self):
         tx_exons = self.hdp.get_tx_exons("NM_000551.3", "NC_000003.11", "splign")
@@ -74,7 +74,7 @@ class UTA_Base:
         found = 0
         for row in tig:
             for t_tx_ac, t_alt_ac in expected_data:
-                if t_tx_ac == row["tx_ac"] and t_alt_ac == row["alt_ac"]:
+                if t_tx_ac == row.tx_ac and t_alt_ac == row.alt_ac:
                     found += 1
 
         assert found == 3
@@ -85,26 +85,18 @@ class UTA_Base:
 
     def test_get_tx_info(self):
         tx_info = self.hdp.get_tx_info("NM_000051.3", "AC_000143.1", "splign")
-        assert tx_info["cds_start_i"] == 385
-        assert tx_info["cds_end_i"] == 9556
-        assert tx_info["alt_ac"] == "AC_000143.1"
+        assert tx_info.cds_start_i == 385
+        assert tx_info.cds_end_i == 9556
+        assert tx_info.alt_ac == "AC_000143.1"
 
     def test_get_tx_info_invalid_tx_ac(self):
         with pytest.raises(HGVSDataNotAvailableError):
             self.hdp.get_tx_info("NM_999999.9", "AC_000143.1", "splign")
 
     def test_get_tx_mapping_options(self):
-        tx_mapping_options = self.hdp.get_tx_mapping_options("NM_000551.3")
-        assert {
-            "tx_ac": "NM_000551.3",
-            "alt_ac": "NC_000003.11",
-            "alt_aln_method": "splign",
-        } in tx_mapping_options
-        assert {
-            "tx_ac": "NM_000551.3",
-            "alt_ac": "NC_000003.11",
-            "alt_aln_method": "blat",
-        } in tx_mapping_options
+        options = self.hdp.get_tx_mapping_options("NM_000551.3")
+        assert TranscriptMappingOption("NM_000551.3", "NC_000003.11", "splign") in options
+        assert TranscriptMappingOption("NM_000551.3", "NC_000003.11", "blat") in options
 
     def test_get_tx_mapping_options_invalid(self):
         tx_info_options = self.hdp.get_tx_mapping_options("NM_999999.9")

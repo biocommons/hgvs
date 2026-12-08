@@ -2,6 +2,8 @@ import ast
 import csv
 from pathlib import Path
 
+from hgvs.dataproviders.models import TranscriptIdentityInfo
+
 # Mock test input source
 
 
@@ -40,7 +42,9 @@ class MockInputSource:
         return result
 
     def get_tx_identity_info(self, ac):
-        return self.fetch_transcript_info(ac)
+        return TranscriptIdentityInfo(
+            ac, ac, "transcript", hgnc=None, **self.fetch_transcript_info(ac)
+        )
 
     def get_tx_info(self, ac):
         return self.fetch_transcript_info(ac)
