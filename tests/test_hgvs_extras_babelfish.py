@@ -248,7 +248,7 @@ class _SyntheticHDP:
         start, middle, end = self.TANDEM_REPEAT
         self.seq = seq[:middle] + seq[start:middle] + seq[end:]
 
-    def get_seq(self, ac, start_i=None, end_i=None):  # noqa: ARG002
+    def get_seq(self, ac, start_i=None, end_i=None):
         return self.seq[start_i:end_i]
 
 

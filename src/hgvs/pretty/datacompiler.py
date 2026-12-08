@@ -224,7 +224,7 @@ class DataCompiler:
             VariantData: An object containing all the necessary data for pretty printing the variant.
         """
 
-        start, end, ref, alt = self.get_position_and_state(var_g)
+        start, end, _ref, _alt = self.get_position_and_state(var_g)
 
         ls = self.get_shuffled_variant(var_g, 5)
         rs = self.get_shuffled_variant(var_g, 3)

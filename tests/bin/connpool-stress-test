@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 """stress test connection pool in a multiprocessing environment
 
 $ ./connpool-stress-test ../data/random-vars.gz
@@ -28,40 +27,39 @@ _logger = logging.getLogger(__name__)
 if __name__ == "__main__":
     hp = hgvs.parser.Parser()
     hdp = hgvs.dataproviders.uta.connect(pooling=True)
-    am = hgvs.assemblymapper.AssemblyMapper(hdp, assembly_name='GRCh37', alt_aln_method='splign')
+    am = hgvs.assemblymapper.AssemblyMapper(hdp, assembly_name="GRCh37", alt_aln_method="splign")
 
     keep_going = True
 
     fn = sys.argv[1]
     with gzip.open(fn, "rt") as fh:
-        hset = [l.strip() for l in fh]
-    _logger.info("read {n} variants from {fn}".format(n=len(hset), fn=fn))
+        hset = [line.strip() for line in fh]
+    _logger.info("read %d variants from %s", len(hset), fn)
 
     def workworkwork(hp, am, h):
         v = hp.parse_hgvs_variant(h)
         if v.type == "g":
             tvars = [am.g_to_c(v, tx) for tx in am.relevant_transcripts(v) if tx.startswith("NM")]
-            _logger.info("{v} -> {n} transcripts".format(v=v, n=len(tvars)))
+            _logger.info("%s -> %d transcripts", v, len(tvars))
         elif v.type == "c":
             gv = am.c_to_g(v)
-            _logger.info("{v} -> {gv}".format(v=v, gv=gv))
+            _logger.info("%s -> %s", v, gv)
         elif v.type == "n":
             gv = am.n_to_g(v)
-            _logger.info("{v} -> {gv}".format(v=v, gv=gv))
-        return None
+            _logger.info("%s -> %s", v, gv)
 
     def worker():
-        global keep_going
+        global keep_going  # noqa: PLW0603 -- shared stop flag across threads
         while keep_going:
-            hgvs = random.choice(hset)
+            hgvs = random.choice(hset)  # noqa: S311 -- sampling, not crypto
             try:
                 workworkwork(hp, am, hgvs)
             except HGVSError as e:
-                _logger.info("{h} raised {e}".format(h=hgvs, e=e))
-            except Exception as e:
-                _logger.error("{h} raised {e}".format(h=hgvs, e=e))
+                _logger.info("%s raised %s", hgvs, e)
+            except Exception:
+                _logger.exception("%s raised", hgvs)
                 keep_going = False
 
-    for i in range(5):
+    for _ in range(5):
         t = threading.Thread(target=worker)
         t.start()

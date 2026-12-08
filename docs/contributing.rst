@@ -303,4 +303,3 @@ Now we're ready to finish up::
   hg tag 0.4.3
   hg push
   make upload # (builds distribution and uploads to pypi)
-

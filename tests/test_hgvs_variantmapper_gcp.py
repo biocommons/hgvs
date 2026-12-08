@@ -1,22 +1,22 @@
 import csv
 import re
 import unittest
+from pathlib import Path
 
 import pytest
 
 
 def gxp_file_reader(fn):
-    rdr = csv.DictReader(open(fn), delimiter="\t")
-    for rec in rdr:
-        if rec["id"].startswith("#"):
-            continue
-        yield rec
+    with Path(fn).open() as fh:
+        for rec in csv.DictReader(fh, delimiter="\t"):
+            if rec["id"].startswith("#"):
+                continue
+            yield rec
 
 
 @pytest.mark.usefixtures("variant_mapper_setup")
 @pytest.mark.mapping
 class Test_VariantMapper(unittest.TestCase):
-
     # ZCCHC3 -- one exon, + strand
     # reece@[local]/uta_dev=> select hgnc,alt_strand,n_exons,tx_ac,alt_ac,s_cigars,cds_start_i,cds_end_i from bermuda.bermuda_data_mv where tx_ac = "NM_033089.6";
     # ┌────────┬────────────┬─────────┬─────────────┬──────────────┬─────────────┬─────────────┬───────────┐
@@ -133,8 +133,9 @@ class Test_VariantMapper(unittest.TestCase):
         self.assertEqual(
             _rm_del_seq(str(var_x)),
             _rm_del_seq(str(var_x_test)),
-            msg="%s != %s (g>t; %s; HGVSg=%s)"
-            % (str(var_x_test), str(var_x), rec["id"], rec["HGVSg"]),
+            msg="{} != {} (g>t; {}; HGVSg={})".format(
+                str(var_x_test), str(var_x), rec["id"], rec["HGVSg"]
+            ),
         )
 
         # c,n -> g
@@ -145,8 +146,9 @@ class Test_VariantMapper(unittest.TestCase):
         self.assertEqual(
             _rm_del_seq(str(var_g)),
             _rm_del_seq(str(var_g_test)),
-            msg="%s != %s (t>g; %s; HGVSc=%s)"
-            % (str(var_g_test), str(var_g), rec["id"], rec["HGVSc"]),
+            msg="{} != {} (t>g; {}; HGVSc={})".format(
+                str(var_g_test), str(var_g), rec["id"], rec["HGVSc"]
+            ),
         )
 
         if var_p is not None:
@@ -165,7 +167,9 @@ class Test_VariantMapper(unittest.TestCase):
                 hgvs_p_test = re.sub(r"Ter\d+$", "Ter", hgvs_p_test)
 
             self.assertEqual(
-                hgvs_p_exp, hgvs_p_test, msg="%s != %s (%s)" % (hgvs_p_exp, hgvs_p_test, rec["id"])
+                hgvs_p_exp,
+                hgvs_p_test,
+                msg="{} != {} ({})".format(hgvs_p_exp, hgvs_p_test, rec["id"]),
             )
 
 

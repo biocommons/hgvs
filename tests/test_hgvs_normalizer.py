@@ -493,7 +493,7 @@ class _RandomContigHDP:
         rng = random.Random(0)  # noqa: S311
         self.seq = "".join(rng.choice("ACGT") for _ in range(length))
 
-    def get_seq(self, ac, start_i=None, end_i=None):  # noqa: ARG002
+    def get_seq(self, ac, start_i=None, end_i=None):
         return self.seq[start_i:end_i]
 
 

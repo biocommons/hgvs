@@ -8,4 +8,3 @@ Other Changes
 $$$$$$$$$$$$$
 
 * fixed `#357 <https://github.com/biocommons/hgvs/issues/357/>`_: reenable parsing of sequence with inversion (backed out `#340 <https://github.com/biocommons/hgvs/issues/340/>`_) [`BROKEN: 881c58dda474 <https://github.com/biocommons/hgvs/commit/881c58dda474>`_]
-

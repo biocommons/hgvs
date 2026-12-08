@@ -248,7 +248,7 @@ class Test_VariantMapper(unittest.TestCase):
 
 
 class Test_RefReplacement(unittest.TestCase):
-    test_cases = [
+    test_cases = (
         # These casese attempt to test reference update in four dimensions:
         # - variant type: n, c, g
         # - major mapping paths: c<->n, c<->g, n<->g
@@ -431,7 +431,7 @@ class Test_RefReplacement(unittest.TestCase):
             "g": "NC_000012.11:g.122064772_122064781delCCCCGCCACC",
             "n": "NM_032790.3:n.318_321delCCCC",
         },
-    ]
+    )
 
     @classmethod
     def setUpClass(cls):

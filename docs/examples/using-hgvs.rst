@@ -312,9 +312,9 @@ CDS positions 35 and 39.
 
     NM_015120.4  c         15 >                           >       58
     NM_015120.4  n        126 > CCGGGCGAGCTGGAGGAGGAGGAG  >      169
-                                |||||||||||   ||||||||||  21=3I20= 
+                                |||||||||||   ||||||||||  21=3I20=
     NC_000002.11 g   73613021 > CCGGGCGAGCT---GGAGGAGGAG  > 73613041
-    NC_000002.11 g   73613021 < GGCCCGCTCGA---CCTCCTCCTC  < 73613041                                                  
+    NC_000002.11 g   73613021 < GGCCCGCTCGA---CCTCCTCCTC  < 73613041
 
 .. code:: ipython3
 
@@ -353,9 +353,9 @@ should be shifted 3’ and is better written as dup, as shown below:
 ::
 
                                             *                       NC_000006.11:g.49917127dupA
-      NC_000006.11 g   49917117 > AGAAAGAAAAATAAAACAAAG  > 49917137 
-      NC_000006.11 g   49917117 < TCTTTCTTTTTATTTTGTTTC  < 49917137 
-                                  |||||||||||||||||||||  21= 
+      NC_000006.11 g   49917117 > AGAAAGAAAAATAAAACAAAG  > 49917137
+      NC_000006.11 g   49917117 < TCTTTCTTTTTATTTTGTTTC  < 49917137
+                                  |||||||||||||||||||||  21=
     NM_001166478.1 n         41 < TCTTTCTTTTTATTTTGTTTC  <       21 NM_001166478.1:n.35dupT
     NM_001166478.1 c         41 <                        <       21 NM_001166478.1:c.30_31insT
 
@@ -387,10 +387,10 @@ This example is based on https://github.com/biocommons/hgvs/issues/382/.
 
       NC_000001.11 g   27552104 > CTTCACACGCATCCTGACCTTG > 27552125
       NC_000001.11 g   27552104 < GAAGTGTGCGTAGGACTGGAAC < 27552125
-                                  |||||||||||||||||||||| 22= 
-    NM_001029882.3 n        843 < GAAGTGTGCGTAGGACTGGAAC <      822 
-    NM_001029882.3 c         12 <                        <      -10 
-                                            ^^  
+                                  |||||||||||||||||||||| 22=
+    NM_001029882.3 n        843 < GAAGTGTGCGTAGGACTGGAAC <      822
+    NM_001029882.3 c         12 <                        <      -10
+                                            ^^
                                             NM_001029882.3:c.1_2del
                                             NM_001029882.3:n.832_833delAT
                                             NC_000001.11:g.27552114_27552115delAT
@@ -532,7 +532,7 @@ exception otherwise.
 .. code:: ipython3
 
     from hgvs.exceptions import HGVSError
-    
+
     try:
         hv.validate(hp.parse_hgvs_variant("NM_001166478.1:c.30_32insT"))
     except HGVSError as e:
@@ -542,5 +542,3 @@ exception otherwise.
 .. parsed-literal::
 
     insertion length must be 1
-
-
