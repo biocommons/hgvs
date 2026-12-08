@@ -105,6 +105,15 @@ A Quick Contribution Example
 
   See `Local UTA`_ and `make`_ for tips on accellerating testing.
 
+  The notebook tests check the schema and Python syntax of every example.
+  The default suite also runs the offline example and compares its
+  recorded string results. To run the examples that require a UTA
+  database and sequence data, configure ``UTA_DB_URL`` and any local
+  SeqRepo settings, then run::
+
+    $ uv run pytest -m network tests/test_notebooks.py
+
+
   If your tests make network calls you can capture those calls
   with vcrpy and the pytest-recording plugin::
 
