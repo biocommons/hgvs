@@ -3,7 +3,7 @@ Manual liftover of NM\_001261456.1:c.1762A>G (rs509749) to NM\_001261457.1 via G
 =====================================================================================
 
                 http://www.ncbi.nlm.nih.gov/projects/SNP/snp_ref.cgi?rs=509749
-                
+
 .. code:: python
 
     import hgvs.dataproviders.uta
@@ -90,6 +90,3 @@ Manual liftover of NM\_001261456.1:c.1762A>G (rs509749) to NM\_001261457.1 via G
 
     (SequenceVariant(ac=NM_001261457.1, type=c, posedit=1534A>G),
      SequenceVariant(ac=MD5_921ebefe79bff479f4bfa17e133fc084, type=p, posedit=(Met512Val)))
-
-
-

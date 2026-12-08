@@ -57,7 +57,7 @@ _roundtrips = [
 ]
 
 
-@pytest.mark.parametrize("pdot,expected", _roundtrips)
+@pytest.mark.parametrize(("pdot", "expected"), _roundtrips)
 def test_aaext_issue804_roundtrip(pdot, expected):
     # Full-circle: every pdot string the formatter emits must parse back
     # to a variant that re-formats identically.

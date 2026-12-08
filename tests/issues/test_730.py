@@ -16,14 +16,14 @@ class Test_Issues(unittest.TestCase):
     """
 
     @classmethod
-    def setUpClass(self):
-        self.hdp = hgvs.dataproviders.uta.connect(
+    def setUpClass(cls):
+        cls.hdp = hgvs.dataproviders.uta.connect(
             mode=os.environ.get("HGVS_CACHE_MODE", "run"), cache=CACHE
         )
-        self.am37 = hgvs.assemblymapper.AssemblyMapper(
-            self.hdp, replace_reference=True, assembly_name="GRCh37", alt_aln_method="splign"
+        cls.am37 = hgvs.assemblymapper.AssemblyMapper(
+            cls.hdp, replace_reference=True, assembly_name="GRCh37", alt_aln_method="splign"
         )
-        self.hp = hgvs.parsers.Parser()
+        cls.hp = hgvs.parsers.Parser()
 
     def test_730_format_startloss_as_configured(self):
         """

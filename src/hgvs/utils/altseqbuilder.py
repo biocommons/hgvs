@@ -308,7 +308,7 @@ class AltSeqBuilder:
 
     def _incorporate_dup(self):
         """Incorporate dup into sequence"""
-        seq, cds_start, cds_stop, start, end = self._setup_incorporate()
+        seq, cds_start, cds_stop, _start, end = self._setup_incorporate()
 
         if not self._var_c.posedit.edit.ref:
             msg = "Duplication variant is missing reference sequence"

@@ -1,8 +1,8 @@
 import hashlib
-import os
 import pprint
 import re
 import unittest
+from pathlib import Path
 
 import pytest
 
@@ -72,28 +72,31 @@ class Test_Parser(unittest.TestCase):
         assert self.parser.parse_hgvs_variant(v) == self.parser.parse(v)
 
     def test_parser_gauntlet(self):
-        fn = os.path.join(os.path.dirname(__file__), "data", "gauntlet")
-        for var in open(fn):
-            var = var.strip()
-            if var.startswith("#") or var == "":
-                continue
-            v = self.parser.parse_hgvs_variant(var)
-            self.assertEqual(
-                var,
-                v.format(conf={"max_ref_length": None}),
-                "parse-format roundtrip failed:" + pprint.pformat(v.posedit),
-            )
+        fn = Path(__file__).parent / "data" / "gauntlet"
+        with fn.open() as fh:
+            for line in fh:
+                var = line.strip()
+                if var.startswith("#") or var == "":
+                    continue
+                v = self.parser.parse_hgvs_variant(var)
+                self.assertEqual(
+                    var,
+                    v.format(conf={"max_ref_length": None}),
+                    "parse-format roundtrip failed:" + pprint.pformat(v.posedit),
+                )
 
     @pytest.mark.quick
     def test_parser_reject(self):
-        fn = os.path.join(os.path.dirname(__file__), "data", "reject")
-        for var in open(fn):
-            var, msg = var.strip().split("\t")
-            if var.startswith("#") or var == "":
-                continue
-            with self.assertRaises(HGVSParseError):
-                self.parser.parse_hgvs_variant(var)
-                self.assertTrue(False, msg="expected HGVSParseError: %s (%s)" % (var, msg))
+        fn = Path(__file__).parent / "data" / "reject"
+        with fn.open() as fh:
+            for line in fh:
+                var, msg = line.strip().split("\t")
+                if var.startswith("#") or var == "":
+                    continue
+                with self.assertRaises(
+                    HGVSParseError, msg=f"expected HGVSParseError: {var} ({msg})"
+                ):
+                    self.parser.parse_hgvs_variant(var)
 
     @pytest.mark.quick
     def test_parser_posedit_special(self):
@@ -113,18 +116,16 @@ class Test_Parser(unittest.TestCase):
         """We generate Python code from the OMeta grammar
         This test checks that the grammar file hasn't changed since we generated the Python code"""
 
-        script_path = os.path.realpath(__file__)
-        script_dir = os.path.dirname(script_path)
-        hgvs_base_dir = os.path.dirname(script_dir)
+        hgvs_base_dir = Path(__file__).resolve().parent.parent
         grammar_filename = "src/hgvs/parsers/_data/hgvs.pymeta"
         generated_filename = "src/hgvs/parsers/generated/hgvs_grammar.py"
 
         # Hash the grammar file
-        with open(os.path.join(hgvs_base_dir, grammar_filename), "rb") as grammar_f:
-            grammar_hash = hashlib.md5(grammar_f.read()).hexdigest()
+        with (hgvs_base_dir / grammar_filename).open("rb") as grammar_f:
+            grammar_hash = hashlib.md5(grammar_f.read(), usedforsecurity=False).hexdigest()
 
         # Read the stored grammar file hash from generated file
-        with open(os.path.join(hgvs_base_dir, generated_filename)) as generated_f:
+        with (hgvs_base_dir / generated_filename).open() as generated_f:
             generated_hash = None
             for line in generated_f:
                 if not line.startswith("#"):
