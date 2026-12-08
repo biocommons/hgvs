@@ -6,7 +6,7 @@ Automatically project variant from one transcript to another via
 common reference.
 
 http://www.ncbi.nlm.nih.gov/projects/SNP/snp_ref.cgi?rs=509749
-                
+
 .. code:: python
 
     import hgvs.parser
@@ -35,6 +35,3 @@ http://www.ncbi.nlm.nih.gov/projects/SNP/snp_ref.cgi?rs=509749
 .. parsed-literal::
 
     SequenceVariant(ac=NM_001261457.1, type=c, posedit=1534A>G)
-
-
-

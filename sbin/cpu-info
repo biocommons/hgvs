@@ -7,10 +7,12 @@
 # sometime in between.  This is driving me nuts.
 
 import re
+from pathlib import Path
 
-cpuinfo_tags = ['processor', 'model name', 'cpu MHz', 'cache size', 'cpu cores', 'bogomips']
-cpuinfo_block_re = re.compile(".+?".join(["^{t}\s+:\s+([^\n]+)".format(t=t) for t in cpuinfo_tags]),
-                              flags=re.MULTILINE + re.DOTALL)
+cpuinfo_tags = ["processor", "model name", "cpu MHz", "cache size", "cpu cores", "bogomips"]
+cpuinfo_block_re = re.compile(
+    ".+?".join([rf"^{t}\s+:\s+([^\n]+)" for t in cpuinfo_tags]), flags=re.MULTILINE + re.DOTALL
+)
 print("\t".join(cpuinfo_tags))
-for m in cpuinfo_block_re.finditer(open('/proc/cpuinfo', 'r').read()):
+for m in cpuinfo_block_re.finditer(Path("/proc/cpuinfo").read_text()):
     print("\t".join(m.groups()))

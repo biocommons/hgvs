@@ -9,8 +9,8 @@ The one intentional difference is leading whitespace -- see
 TestWhitespaceHandling below.
 """
 
-import os
 import unittest
+from pathlib import Path
 
 import pyparsing as pp
 
@@ -19,11 +19,11 @@ from hgvs.exceptions import HGVSParseError
 
 BACKENDS = (hgvs.parsers.OMETA_GRAMMAR, hgvs.parsers.PYPARSING_GRAMMAR)
 
-_GAUNTLET_FN = os.path.join(os.path.dirname(__file__), "data", "gauntlet")
+_GAUNTLET_FN = Path(__file__).parent / "data" / "gauntlet"
 
 
 def _read_gauntlet():
-    with open(_GAUNTLET_FN) as f:
+    with _GAUNTLET_FN.open() as f:
         return [line.strip() for line in f if line.strip() and not line.strip().startswith("#")]
 
 
@@ -59,7 +59,7 @@ class TestBackendEquivalence(unittest.TestCase):
         """the public parse_* API must be identical between backends"""
 
         def parse_methods(parser):
-            return set(a for a in dir(parser) if a.startswith("parse_"))
+            return {a for a in dir(parser) if a.startswith("parse_")}
 
         self.assertEqual(parse_methods(self.ometa), parse_methods(self.pyparsing))
 
@@ -93,9 +93,8 @@ class TestNoGlobalPyparsingState(unittest.TestCase):
                 "NM_01234.5: c.22+1A>T",
                 "NM_01234.5:c.22 +1A>T",
             ):
-                with self.subTest(variant=variant):
-                    with self.assertRaises(HGVSParseError):
-                        parser.parse_hgvs_variant(variant)
+                with self.subTest(variant=variant), self.assertRaises(HGVSParseError):
+                    parser.parse_hgvs_variant(variant)
         finally:
             pp.ParserElement.set_default_whitespace_chars(prev)
 
@@ -123,9 +122,11 @@ class TestWhitespaceHandling(unittest.TestCase):
         for backend in BACKENDS:
             parser = hgvs.parsers.Parser(grammar_fn=backend)
             for padded in (self.VARIANT + " ", self.VARIANT + "\t", "\n" + self.VARIANT):
-                with self.subTest(backend=backend, variant=padded):
-                    with self.assertRaises(HGVSParseError):
-                        parser.parse_hgvs_variant(padded)
+                with (
+                    self.subTest(backend=backend, variant=padded),
+                    self.assertRaises(HGVSParseError),
+                ):
+                    parser.parse_hgvs_variant(padded)
 
 
 if __name__ == "__main__":

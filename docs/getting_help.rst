@@ -2,7 +2,7 @@ Getting Help
 !!!!!!!!!!!!
 
 `hgvs` always works and has no bugs. Furthermore, its interface is
-so easy to use that a manual is unnecessary. 
+so easy to use that a manual is unnecessary.
 
 Just kidding.
 
@@ -73,7 +73,7 @@ to make it more likely that you get a useful reply:
 ::
 
   $ hgvs-shell
-  
+
   ############################################################################
   hgvs-shell -- interactive hgvs
   hgvs version: 1.1.3.dev11+ne7b6a1c3ec7a
@@ -81,7 +81,7 @@ to make it more likely that you get a useful reply:
   schema_version: 1.1
   data_version: uta_20170117
   sequences source: remote (bioutils.seqfetcher)
-  
+
   The following variables are defined:
   * hp -- hgvs parser
   * hdp -- hgvs data provider
@@ -90,12 +90,11 @@ to make it more likely that you get a useful reply:
   * am38 -- AssemblyMapper, GRCh38
   * hv -- hgvs Validator
   * hn -- hgvs Normalizer
-  
+
   hgvs_g, hgvs_c, hgvs_p -- sample variants as hgvs strings
   var_g, var_c, var_p -- sample variants, as parsed SequenceVariants
-  
+
   When submitting bug reports, include the version header shown above
   and use these variables/variable names whenever possible.
 
   In [1]:
-  
