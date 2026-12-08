@@ -16,23 +16,27 @@ class RefTranscriptData:
         tx_info = hdp.get_tx_identity_info(tx_ac)
         tx_seq = hdp.get_seq(tx_ac)
 
-        if tx_info is None or tx_seq is None:
+        if tx_seq is None:
             msg = f"Missing transcript data for accession: {tx_ac}"
             raise HGVSDataNotAvailableError(msg)
 
         # use 1-based hgvs coords
-        cds_start = tx_info["cds_start_i"] + 1
-        cds_stop = tx_info["cds_end_i"]
+        cds_start = tx_info.cds_start_i + 1
+        cds_stop = tx_info.cds_end_i
 
         tx_seq_to_translate = tx_seq[cds_start - 1 : cds_stop]
-        # add poly(A) tail to mitochondrial transcripts to complete partial stop codons
-        if translation_table == TranslationTable.vertebrate_mitochondrial:
-            if len(tx_seq_to_translate) % 3 == 1 and tx_seq_to_translate[-1] == "T":
-                tx_seq = tx_seq[:cds_stop] + "AA" + tx_seq[cds_stop:]
-                tx_seq_to_translate += "AA"
-            if len(tx_seq_to_translate) % 3 == _REMAINDER_TWO and tx_seq_to_translate[-2:] == "TA":
-                tx_seq = tx_seq[:cds_stop] + "A" + tx_seq[cds_stop:]
-                tx_seq_to_translate += "A"
+        # Complete a partial stop codon (T or TA at the CDS end) with poly(A) bases.
+        # This is the norm for mitochondrial transcripts, but RefSeq also annotates
+        # nuclear transcripts whose stop codon is completed by polyadenylation
+        # (e.g. NM_001424184.1, CDS length 659); ported from openvar/vv_hgvs.
+        poly_a = self._poly_a_completion(tx_seq_to_translate)
+        if poly_a:
+            if translation_table != TranslationTable.vertebrate_mitochondrial:
+                _logger.info(
+                    "Completing partial stop codon of %s with poly(A) tail (%s)", tx_ac, poly_a
+                )
+            tx_seq = tx_seq[:cds_stop] + poly_a + tx_seq[cds_stop:]
+            tx_seq_to_translate += poly_a
         # coding sequences that are not divisable by 3 are not yet supported
         if len(tx_seq_to_translate) % 3 != 0:
             msg = f"Transcript {tx_ac} is not supported because its sequence length of {len(tx_seq_to_translate)} is not divisible by 3."
@@ -61,9 +65,9 @@ class RefTranscriptData:
             # This is expected for some accessions that may not be available
             _logger.debug("Could not fetch reference protein sequence for %s: %s", pro_ac, e)
 
-        exon_start_positions = [-tx_info["cds_start_i"]]
-        exon_end_positions = [exon_start_positions[0] + tx_info["lengths"][0]]
-        for exon_length in tx_info["lengths"][1:]:
+        exon_start_positions = [-tx_info.cds_start_i]
+        exon_end_positions = [exon_start_positions[0] + tx_info.lengths[0]]
+        for exon_length in tx_info.lengths[1:]:
             exon_start_positions.append(exon_end_positions[-1] + 1)
             exon_end_positions.append(exon_end_positions[-1] + exon_length)
 
@@ -75,3 +79,15 @@ class RefTranscriptData:
         self.translation_table = actual_translation_table
         self.exon_start_positions = exon_start_positions
         self.exon_end_positions = exon_end_positions
+
+    @staticmethod
+    def _poly_a_completion(cds_seq):
+        """Return the poly(A) bases that complete a partial stop codon at the end of
+        cds_seq ("AA" for a trailing T, "A" for a trailing TA), or None if the CDS
+        is already a whole number of codons or cannot be completed to a stop."""
+        remainder = len(cds_seq) % 3
+        if remainder == 1 and cds_seq.endswith("T"):
+            return "AA"
+        if remainder == _REMAINDER_TWO and cds_seq.endswith("TA"):
+            return "A"
+        return None

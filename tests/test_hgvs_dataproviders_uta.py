@@ -3,7 +3,7 @@
 import os
 import re
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import psycopg
 import pytest
@@ -14,6 +14,7 @@ import hgvs.location
 import hgvs.posedit
 import hgvs.sequencevariant
 import hgvs.variantmapper
+from hgvs.dataproviders.models import TranscriptMappingOption
 from hgvs.exceptions import HGVSDataNotAvailableError, HGVSError
 from support import CACHE
 
@@ -43,9 +44,8 @@ class UTA_Base:
 
     def test_get_gene_info(self):
         gene_info = self.hdp.get_gene_info("VHL")
-        assert gene_info["hgnc"] == "VHL"
-        assert gene_info["maploc"] == "3p25.3"
-        assert len(gene_info) == 10
+        assert gene_info.hgnc == "VHL"
+        assert gene_info.maploc == "3p25.3"
 
     def test_get_tx_exons(self):
         tx_exons = self.hdp.get_tx_exons("NM_000551.3", "NC_000003.11", "splign")
@@ -74,7 +74,7 @@ class UTA_Base:
         found = 0
         for row in tig:
             for t_tx_ac, t_alt_ac in expected_data:
-                if t_tx_ac == row["tx_ac"] and t_alt_ac == row["alt_ac"]:
+                if t_tx_ac == row.tx_ac and t_alt_ac == row.alt_ac:
                     found += 1
 
         assert found == 3
@@ -85,26 +85,18 @@ class UTA_Base:
 
     def test_get_tx_info(self):
         tx_info = self.hdp.get_tx_info("NM_000051.3", "AC_000143.1", "splign")
-        assert tx_info["cds_start_i"] == 385
-        assert tx_info["cds_end_i"] == 9556
-        assert tx_info["alt_ac"] == "AC_000143.1"
+        assert tx_info.cds_start_i == 385
+        assert tx_info.cds_end_i == 9556
+        assert tx_info.alt_ac == "AC_000143.1"
 
     def test_get_tx_info_invalid_tx_ac(self):
         with pytest.raises(HGVSDataNotAvailableError):
             self.hdp.get_tx_info("NM_999999.9", "AC_000143.1", "splign")
 
     def test_get_tx_mapping_options(self):
-        tx_mapping_options = self.hdp.get_tx_mapping_options("NM_000551.3")
-        assert {
-            "tx_ac": "NM_000551.3",
-            "alt_ac": "NC_000003.11",
-            "alt_aln_method": "splign",
-        } in tx_mapping_options
-        assert {
-            "tx_ac": "NM_000551.3",
-            "alt_ac": "NC_000003.11",
-            "alt_aln_method": "blat",
-        } in tx_mapping_options
+        options = self.hdp.get_tx_mapping_options("NM_000551.3")
+        assert TranscriptMappingOption("NM_000551.3", "NC_000003.11", "splign") in options
+        assert TranscriptMappingOption("NM_000551.3", "NC_000003.11", "blat") in options
 
     def test_get_tx_mapping_options_invalid(self):
         tx_info_options = self.hdp.get_tx_mapping_options("NM_999999.9")
@@ -163,6 +155,25 @@ class TestUTACache(Test_hgvs_dataproviders_uta_UTA_default):
         assert str(var1) == str(var2)
 
 
+@pytest.mark.parametrize(
+    ("db_url", "user", "password"),
+    [
+        ("postgresql://anonymous@localhost/uta/uta_20241220", "anonymous", None),
+        ("postgresql://localhost/uta/uta_20241220", None, None),
+        ("postgresql://anonymous:@localhost/uta/uta_20241220", "anonymous", ""),
+        ("postgresql://us%40er:p%40ss@localhost/uta/uta_20241220", "us@er", "p@ss"),
+    ],
+)
+def test_connect_args_from_url(db_url, user, password):
+    with (
+        patch("hgvs.dataproviders.uta.psycopg.connect", side_effect=RuntimeError) as mock_connect,
+        pytest.raises(RuntimeError),
+    ):
+        hgvs.dataproviders.uta.connect(db_url=db_url, pooling=False)
+    assert mock_connect.call_args.kwargs["user"] == user
+    assert mock_connect.call_args.kwargs["password"] == password
+
+
 class TestUTAPool(Test_hgvs_dataproviders_uta_with_pooling_without_cache):
     def test_use_putconn_on_lost_conn(self):
         """
@@ -180,6 +191,80 @@ class TestUTAPool(Test_hgvs_dataproviders_uta_with_pooling_without_cache):
             with pytest.raises(HGVSError):
                 self.hdp.get_gene_info("PAH")
             mock_putconn.assert_called_with(mock_getconn)
+
+
+def _make_uta_stub(pooling):
+    """UTA_postgresql instance wired with mocks, without connecting."""
+    hdp = object.__new__(hgvs.dataproviders.uta.UTA_postgresql)
+    hdp.pooling = pooling
+    hdp.url = MagicMock()
+    hdp.url.schema = "uta"
+    hdp._conns_seen = set()
+    hdp._connect = MagicMock()
+
+    cur = MagicMock(name="cursor")
+    conn = MagicMock(name="connection")
+    conn.cursor.return_value = cur
+
+    if pooling:
+        hdp._pool = MagicMock(name="pool")
+        hdp._pool.getconn.return_value = conn
+    else:
+        hdp._conn = conn
+
+    return hdp, conn, cur
+
+
+class TestUTAGetCursorContextManager:
+    def test_success_yields_cursor_and_cleans_up_pooling(self):
+        hdp, conn, cur = _make_uta_stub(pooling=True)
+
+        with hdp._get_cursor() as c:
+            assert c is cur
+
+        cur.close.assert_called_once_with()
+        hdp._pool.putconn.assert_called_once_with(conn)
+
+    def test_success_closes_cursor_without_pooling(self):
+        hdp, _conn, cur = _make_uta_stub(pooling=False)
+
+        with hdp._get_cursor() as c:
+            assert c is cur
+
+        cur.close.assert_called_once_with()
+
+    def test_consumer_exception_propagates_and_cleans_up(self):
+        hdp, conn, cur = _make_uta_stub(pooling=True)
+
+        with pytest.raises(ValueError, match="boom"), hdp._get_cursor():
+            raise ValueError("boom")
+
+        cur.close.assert_called_once_with()
+        hdp._pool.putconn.assert_called_once_with(conn)
+
+    def test_acquisition_operational_error_retries_then_raises(self):
+        """OperationalError while acquiring the cursor triggers reconnect
+        and, once retries are exhausted, raises HGVSError."""
+        hdp, conn, _cur = _make_uta_stub(pooling=False)
+        conn.cursor.side_effect = psycopg.OperationalError("lost")
+
+        with pytest.raises(HGVSError), hdp._get_cursor(n_retries=1):
+            pass
+
+        assert hdp._connect.call_count == 2
+
+    def test_consumer_operational_error_is_not_swallowed_by_retry(self):
+        """An OperationalError raised *inside* the ``with`` block must
+        propagate rather than being caught by the acquisition retry logic
+        (which previously re-entered the generator and raised
+        "generator didn't stop")."""
+        hdp, _conn, cur = _make_uta_stub(pooling=False)
+
+        with pytest.raises(psycopg.OperationalError), hdp._get_cursor():
+            raise psycopg.OperationalError("query failed")
+
+        hdp._connect.assert_not_called()
+        cur.close.assert_called_once_with()
 
 
 if __name__ == "__main__":

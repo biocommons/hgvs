@@ -1,13 +1,9 @@
-import os
 import unittest
 
 import pytest
 
-import hgvs.dataproviders.uta
-import hgvs.parsers
-import hgvs.variantmapper
+import hgvs.exceptions
 from hgvs.exceptions import HGVSError, HGVSInvalidVariantError
-from support import CACHE
 
 
 @pytest.mark.vcr
@@ -26,22 +22,49 @@ def test_add_gene_symbol(am38, parser):
     am38.add_gene_symbol = ags
 
 
+@pytest.mark.usefixtures("variant_mapper_setup")
 @pytest.mark.quick
 class Test_VariantMapper_Exceptions(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.hdp = hgvs.dataproviders.uta.connect(
-            mode=os.environ.get("HGVS_CACHE_MODE", "run"), cache=CACHE
-        )
-        cls.vm = hgvs.variantmapper.VariantMapper(cls.hdp)
-        cls.hp = hgvs.parsers.Parser()
-
     def test_map_stop_retained(self):
         hgvs_c = "NM_001253909.2:c.416_417insGTG"
         var_c = self.hp.parse_hgvs_variant(hgvs_c)
         var_p = self.vm.c_to_p(var_c)
 
-        assert str(var_p) == "NP_001240838.1:p.(Ter140Ter)"
+        assert str(var_p) == "NP_001240838.1:p.(Ter139Ter)"
+
+    def test_c_to_p_unchanged_protein_is_not_frameshift(self):
+        """Indels whose length is not a multiple of 3 but that rebuild the
+        displaced codons and the stop codon in place leave the protein
+        unchanged, so they must not be described as frameshifts (#960)."""
+        cases = [
+            # insertion re-creating the last codons and the stop from downstream reference bases
+            ("NM_000206.3:c.1098_1099insCCTGAAA", "NP_000197.1:p.(Lys366=)"),
+            # deletion across the stop codon; the 3'UTR supplies an identical tail and stop
+            ("NM_005356.5:c.1524_*3del", "NP_005347.3:p.(Gln508=)"),
+            # delins changing the last sense codon synonymously and restoring the stop
+            ("NM_206933.4:c.15606_15608delinsTT", "NP_996816.3:p.(Leu5202=)"),
+        ]
+        for hgvs_c, expected in cases:
+            with self.subTest(hgvs_c=hgvs_c):
+                var_p = self.vm.c_to_p(self.hp.parse_hgvs_variant(hgvs_c))
+                assert str(var_p) == expected
+
+    def test_c_to_p_frameshift_with_stop_in_place_is_not_fs(self):
+        """A frame-shifting edit that changes residues but rebuilds the stop codon at
+        the reference position leaves the C-terminus intact, so it is described by
+        its changed residues rather than as ``fs`` (#960)."""
+        cases = [
+            ("NM_206933.4:c.15604_15608delinsTTTT", "NP_996816.3:p.(Leu5202Phe)"),
+            ("NM_000206.3:c.1098_1099insCGTGAAA", "NP_000197.1:p.(Pro367Arg)"),
+            ("NM_000206.3:c.1094_1100dup", "NP_000197.1:p.(Glu368_Thr369delinsLysAla)"),
+            ("NM_005356.5:c.1526_*1delinsACTG", "NP_005347.3:p.(Pro509His)"),
+            # control: the stop moves, so this remains a frameshift
+            ("NM_206933.4:c.15604del", "NP_996816.3:p.(Leu5202CysfsTer31)"),
+        ]
+        for hgvs_c, expected in cases:
+            with self.subTest(hgvs_c=hgvs_c):
+                var_p = self.vm.c_to_p(self.hp.parse_hgvs_variant(hgvs_c))
+                assert str(var_p) == expected
 
     def test_gcrp_invalid_input_type(self):
         hgvs_g = "NC_000007.13:g.36561662C>T"
@@ -63,9 +86,8 @@ class Test_VariantMapper_Exceptions(unittest.TestCase):
         }
 
         failures = []
-        for key in cases:
+        for key, (func, args) in cases.items():
             try:
-                func, args = cases[key]
                 func(*args)
                 failures.append(key)
             except hgvs.exceptions.HGVSInvalidVariantError:
@@ -114,7 +136,7 @@ class Test_VariantMapper_Exceptions(unittest.TestCase):
         hgvs_c = "NM_001051.2:c.1257dupG"
         var_c = self.hp.parse_hgvs_variant(hgvs_c)
         var_p = self.vm.c_to_p(var_c)
-        self.assertEqual(str(var_p), "NP_001042.1:p.(=)")
+        self.assertEqual(str(var_p), "NP_001042.1:p.(Ter419Ter)")
 
     def test_map_of_c_out_of_reference_bound(self):
         hgvs_c = "NM_000249.3:c.-73960_*46597del"
@@ -136,7 +158,7 @@ class Test_VariantMapper_Exceptions(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    raise SystemExit(pytest.main([__file__]))
 
 # <LICENSE>
 # Copyright 2018 HGVS Contributors (https://github.com/biocommons/hgvs)
