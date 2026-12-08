@@ -253,7 +253,7 @@ class TestUTAGetCursorContextManager:
     def test_acquisition_operational_error_retries_then_raises(self):
         """OperationalError while acquiring the cursor triggers reconnect
         and, once retries are exhausted, raises HGVSError."""
-        hdp, conn, cur = _make_uta_stub(pooling=False)
+        hdp, conn, _cur = _make_uta_stub(pooling=False)
         conn.cursor.side_effect = psycopg.OperationalError("lost")
 
         with pytest.raises(HGVSError), hdp._get_cursor(n_retries=1):
