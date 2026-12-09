@@ -723,7 +723,14 @@ class VariantMapper:
         only when the variant spans *across* an I-segment boundary (one endpoint in a matching
         "=" region, the other landing in an I-segment). When the entire variant lies within an
         I-segment, the existing uncertain-path logic handles it correctly.
+
+        Insertions always return False. Their interval names the flanking bases rather than
+        bases they change, so they cannot straddle an I-segment; the uncertain-path logic
+        already adds any flanking I-segment bases to the inserted sequence.
         """
+        if var_g.posedit.edit.type == "ins":
+            return False
+
         gc_offset = mapper.gc_offset
         ref_pos = mapper.cigarmapper.ref_pos
         cigar_op = mapper.cigarmapper.cigar_op
@@ -735,17 +742,23 @@ class VariantMapper:
             return False
 
         # Determine the CIGAR op at each endpoint
-        start_op = end_op = None
+        start_op = end_op = last_op = None
         for i, op in enumerate(cigar_op):
             if start_op is None and start_offset < ref_pos[i + 1]:
                 start_op = op
             if end_op is None and end_offset < ref_pos[i + 1]:
                 end_op = op
+            if last_op is None and end_offset - 1 < ref_pos[i + 1]:
+                last_op = op
             if start_op is not None and end_op is not None:
                 break
 
         # If either endpoint falls outside the alignment, we can't determine the op
         if start_op is None or end_op is None:
+            return False
+
+        # Variant lies entirely within an I-segment
+        if start_op == "I" and last_op == "I":
             return False
 
         # Apply fix only when at least one endpoint is in "I" and at least one is not
