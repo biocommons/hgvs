@@ -27,7 +27,7 @@ reviews:
   path_filters:
     - "!tests/data/**"
     - "!tests/cassettes/**"
-    - "!tests/issues/**"
+    - "!tests/issues/cassettes/**"
     - "!archive/**"
     - "!docs/hgvs_railroad/**"
     - "!docs/images/**"
