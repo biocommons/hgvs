@@ -17,6 +17,6 @@ permissions:
 
 jobs:
   claude:
-    uses: biocommons/.github/.github/workflows/claude-review.yml@main
+    uses: biocommons/.github/.github/workflows/claude-review.yml@2
     secrets:
       anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
