@@ -14,5 +14,5 @@ permissions: {}
 jobs:
   stats-dispatch:
     if: github.repository_owner == 'biocommons'
-    uses: biocommons/.github/.github/workflows/stats-dispatch.yml@main
+    uses: biocommons/.github/.github/workflows/stats-dispatch.yml@2
     secrets: inherit
