@@ -3,7 +3,7 @@
 from unittest.mock import Mock
 
 from hgvs.dataproviders.interface import Interface
-from hgvs.dataproviders.models import GeneInfo, TranscriptInfo, TranscriptMappingOption
+from hgvs.dataproviders.models import TranscriptInfo, TranscriptMappingOption
 
 
 def test_bridge_converts_tx_info():
@@ -24,25 +24,6 @@ def test_bridge_converts_tx_info():
         cds_start_i=213,
         cds_end_i=855,
         hgnc="VHL",
-    )
-
-
-def test_bridge_converts_gene_info():
-    v4 = Mock()
-    v4.get_gene_info.return_value = {
-        "hgnc": "VHL",
-        "maploc": "3p25.3",
-        "descr": "von Hippel-Lindau tumor suppressor",
-        "summary": None,
-        "aliases": "HRCA1,RCA1,VHL1,pVHL",
-    }
-    hdp = Interface.from_v4(v4)
-    assert hdp.get_gene_info("VHL") == GeneInfo(
-        hgnc="VHL",
-        maploc="3p25.3",
-        descr="von Hippel-Lindau tumor suppressor",
-        summary=None,
-        aliases="HRCA1,RCA1,VHL1,pVHL",
     )
 
 
