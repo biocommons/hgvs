@@ -1,7 +1,7 @@
 name: Claude Review
 
 # Reviews in-org PRs once when opened/ready; maintainers comment "@claude" for fork PRs or re-reviews.
-# Logic lives in biocommons/.github; see .github/workflows/claude-review.yml there.
+# Logic lives in biocommons/.github; see .github/workflows/_claude-review.yml there.
 
 on:
   pull_request:
@@ -10,6 +10,7 @@ on:
     types: [created]
 
 permissions:
+  actions: read
   contents: read
   pull-requests: write
   issues: write
@@ -17,6 +18,6 @@ permissions:
 
 jobs:
   claude:
-    uses: biocommons/.github/.github/workflows/claude-review.yml@2
+    uses: biocommons/.github/.github/workflows/_claude-review.yml@3
     secrets:
       anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
