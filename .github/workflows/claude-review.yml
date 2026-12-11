@@ -10,11 +10,11 @@ on:
     types: [created]
 
 permissions:
+  actions: read
   contents: read
   pull-requests: write
   issues: write
   id-token: write
-  actions: read
 
 jobs:
   claude:
