@@ -11,4 +11,4 @@ permissions:
 
 jobs:
   stale:
-    uses: biocommons/.github/.github/workflows/stale.yml@1
+    uses: biocommons/.github/.github/workflows/_stale.yml@3
