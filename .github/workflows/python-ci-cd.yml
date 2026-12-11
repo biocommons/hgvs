@@ -3,13 +3,15 @@ name: Python CI/CD
 on:
   push:           # branch or tag push on *this* repo
   pull_request:   # PR on *this or forked* repo
+  merge_group:    # merge queue commits; required checks must report here
 
 jobs:
   python-ci-cd:
     name: Python CI/CD
-    # run on all pushes and on PRs from forks;
-    # i.e., skip PRs on this repo because their push already triggered CI
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    # run on pushes (except merge-queue branches, covered by merge_group), on
+    # merge_group, and on PRs from forks; i.e., skip PRs on this repo because
+    # their push already triggered CI
+    if: (github.event_name == 'push' && !startsWith(github.ref, 'refs/heads/gh-readonly-queue/')) || github.event.pull_request.head.repo.full_name != github.repository
     permissions:
       contents: write   # for gh-pages docs deploy
       id-token: write   # for Codecov OIDC
