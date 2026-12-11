@@ -1,29 +1,18 @@
-name: Sync labels
+name: 'Sync labels'
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 2 * * *'
   push:
-    branches:
-      - 'main'
+    branches: [main]
     paths:
       - '.github/labels.yml'
       - '.github/workflows/labels.yml'
 
 permissions:
+  contents: read
   issues: write
 
 jobs:
   labels:
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          sparse-checkout: .github/labels.yml
-
-      - uses: EndBug/label-sync@v2
-        with:
-          config-file: |
-            https://raw.githubusercontent.com/biocommons/.github/main/etc/labels.yml
-            .github/labels.yml
-
-          delete-other-labels: false
+    uses: biocommons/.github/.github/workflows/_labels.yml@3
