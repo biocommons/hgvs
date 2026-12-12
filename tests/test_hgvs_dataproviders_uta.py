@@ -42,11 +42,6 @@ class UTA_Base:
         s = re.sub(r"\s+", "", s.upper())
         assert sorted(self.hdp.get_acs_for_protein_seq(s)) == sorted(exp)
 
-    def test_get_gene_info(self):
-        gene_info = self.hdp.get_gene_info("VHL")
-        assert gene_info.hgnc == "VHL"
-        assert gene_info.maploc == "3p25.3"
-
     def test_get_tx_exons(self):
         tx_exons = self.hdp.get_tx_exons("NM_000551.3", "NC_000003.11", "splign")
         assert len(tx_exons) == 3
@@ -189,7 +184,7 @@ class TestUTAPool(Test_hgvs_dataproviders_uta_with_pooling_without_cache):
             mock_putconn = mock_pool.putconn
             mock_getconn.cursor.side_effect = raise_operational_error
             with pytest.raises(HGVSError):
-                self.hdp.get_gene_info("PAH")
+                self.hdp.get_tx_for_gene("PAH")
             mock_putconn.assert_called_with(mock_getconn)
 
 

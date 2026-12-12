@@ -52,7 +52,7 @@ discussion about privacy consequences.
     data_version(), schema_version()
       Queries for meta data about the data provider.
 
-    get_acs_for_protein_seq(seq), get_gene_info(gene), get_tx_exons(tx_ac, alt_ac, alt_aln_method), get_tx_for_gene(gene), get_tx_identity_info(tx_ac), get_tx_info(tx_ac, alt_ac, alt_aln_method), get_tx_mapping_options(tx_ac), get_tx_seq(ac)
+    get_acs_for_protein_seq(seq), get_tx_exons(tx_ac, alt_ac, alt_aln_method), get_tx_for_gene(gene), get_tx_identity_info(tx_ac), get_tx_info(tx_ac, alt_ac, alt_aln_method), get_tx_mapping_options(tx_ac), get_tx_seq(ac)
       For all of these queries, the inputs are combinations of transcript
       accession, reference accession, gene name. These are likely too
       broad to constitute serious privacy concerns.
