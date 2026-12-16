@@ -52,6 +52,9 @@ from hgvs.exceptions import HGVSInvalidVariantError
         # insertions one base away from the I base
         ("NC_000011.9:g.111742144_111742145insA", "NM_001352409.1:c.-314_-313insT", "n.160_161insT"),
         ("NC_000011.9:g.111742147_111742148insA", "NM_001352409.1:c.-316_-315insT", "n.158_159insT"),
+        # - strand: NM_024815.4 (NUDT18) exon 1, CIGAR 221=1I7=1I53=, I base g.21966703 (C)
+        # crossing into the I base
+        ("NC_000008.10:g.21966702_21966703inv", "NM_024815.4:c.110delinsCC", "n.229delinsCC"),
     ],
 )  # fmt: skip
 def test_at_i_segment(var_g_str, var_c_str, var_n_str, parser, am37):
