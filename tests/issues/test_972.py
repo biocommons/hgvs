@@ -20,6 +20,7 @@ from hgvs.exceptions import HGVSInvalidVariantError
         ("NC_000001.10:g.60280748_60280750inv", "NM_015888.4:c.-40delinsCT", "n.217delinsCT"),
         # crossing out of the I base
         ("NC_000001.10:g.60280750_60280751del", "NM_015888.4:c.-39del", "n.218del"),
+        ("NC_000001.10:g.60280750_60280751inv", "NM_015888.4:c.-39delinsCA", "n.218delinsCA"),
         # covering the I base
         ("NC_000001.10:g.60280749_60280751del", "NM_015888.4:c.-40_-39del", "n.217_218del"),
         # insertions flanking the I base take it into the inserted sequence
@@ -55,6 +56,8 @@ from hgvs.exceptions import HGVSInvalidVariantError
         # - strand: NM_024815.4 (NUDT18) exon 1, CIGAR 221=1I7=1I53=, I base g.21966703 (C)
         # crossing into the I base
         ("NC_000008.10:g.21966702_21966703inv", "NM_024815.4:c.110delinsCC", "n.229delinsCC"),
+        # crossing out of the I base
+        ("NC_000008.10:g.21966703_21966704inv", "NM_024815.4:c.111dup", "n.230dup"),
     ],
 )  # fmt: skip
 def test_at_i_segment(var_g_str, var_c_str, var_n_str, parser, am37):
@@ -84,6 +87,16 @@ def test_at_i_segment(var_g_str, var_c_str, var_n_str, parser, am37):
         ("NC_000013.10:g.72440686_72440687insA", "NM_080759.6:c.221_222insTCGGCGG", "n.656_657insTCGGCGG"),
         ("NC_000013.10:g.72440683_72440684insA", "NM_080759.6:c.224_225insTCGGCGG", "n.659_660insTCGGCGG"),
         ("NC_000013.10:g.72440689_72440690insA", "NM_080759.6:c.218_219insTCGGCGG", "n.653_654insTCGGCGG"),
+        # crossing into the I segment
+        ("NC_000013.10:g.72440683_72440685del", "NM_080759.6:c.241_243dup", "n.676_678dup"),
+        ("NC_000013.10:g.72440683_72440685dup", "NM_080759.6:c.235_243dup", "n.670_678dup"),
+        ("NC_000013.10:g.72440683_72440685inv", "NM_080759.6:c.218_223dup", "n.653_658dup"),
+        ("NC_000013.10:g.72440683_72440685delinsTT", "NM_080759.6:c.222_223insAAGGC", "n.657_658insAAGGC"),
+        # crossing out of the I segment
+        ("NC_000013.10:g.72440688_72440690del", "NM_080759.6:c.218delinsGCGG", "n.653delinsGCGG"),
+        ("NC_000013.10:g.72440688_72440690dup", "NM_080759.6:c.220_221insCCGGCGGCG", "n.655_656insCCGGCGGCG"),
+        ("NC_000013.10:g.72440688_72440690inv", "NM_080759.6:c.218_219insGGGCGG", "n.653_654insGGGCGG"),
+        ("NC_000013.10:g.72440688_72440690delinsTT", "NM_080759.6:c.218delinsAAGCGG", "n.653delinsAAGCGG"),
         # covering the I segment
         ("NC_000013.10:g.72440683_72440690del", "NM_080759.6:c.218_219del", "n.653_654del"),
         ("NC_000013.10:g.72440683_72440690delinsTT", "NM_080759.6:c.218_219delinsAA", "n.653_654delinsAA"),
@@ -117,22 +130,12 @@ def test_at_multi_base_i_segment(var_g_str, var_c_str, var_n_str, parser, am37):
     ("var_g_str", "var_c_str"),
     [
         # - strand: NM_080759.6 (DACH1) exon 1, CIGAR 653=6I630=, I bases g.72440684_72440689
-        # crossing into the I segment
-        ("NC_000013.10:g.72440683_72440685del", "NM_080759.6:c.241_243dup"),
-        ("NC_000013.10:g.72440683_72440685dup", "NM_080759.6:c.235_243dup"),
-        ("NC_000013.10:g.72440683_72440685inv", "NM_080759.6:c.218_223dup"),
-        ("NC_000013.10:g.72440683_72440685delinsTT", "NM_080759.6:c.222_223insAAGGC"),
-        # crossing out of the I segment
-        ("NC_000013.10:g.72440688_72440690del", "NM_080759.6:c.218delinsGCGG"),
-        ("NC_000013.10:g.72440688_72440690dup", "NM_080759.6:c.220_221insCCGGCGGCG"),
-        ("NC_000013.10:g.72440688_72440690inv", "NM_080759.6:c.218_219insGGGCGG"),
-        ("NC_000013.10:g.72440688_72440690delinsTT", "NM_080759.6:c.218delinsAAGCGG"),
         # covering the I segment
         ("NC_000013.10:g.72440683_72440690dup", "NM_080759.6:c.225_226insCCGGCGGCGGCGGC"),
         ("NC_000013.10:g.72440683_72440690inv", "NM_080759.6:c.218_219delinsGCCGCCGG"),
     ],
 )
-def test_partly_on_multi_base_i_segment(var_g_str, var_c_str, parser, am37):
+def test_covering_multi_base_i_segment(var_g_str, var_c_str, parser, am37):
     var_g = parser.parse(var_g_str)
     tx_ac = parser.parse(var_c_str).ac
     var_c = am37.g_to_c(var_g, tx_ac)
