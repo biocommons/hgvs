@@ -14,27 +14,6 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True, slots=True)
-class GeneInfo:
-    """Basic information about a gene.
-
-    :param hgnc: HGNC gene symbol (e.g., ``ATM``)
-    :param maploc: cytogenetic map location (e.g., ``11q22.3``), or
-        ``None`` if not known
-    :param descr: gene name (e.g., ``ATM serine/threonine kinase``), or
-        ``None`` if not known
-    :param summary: summary of the gene's function, or ``None`` if not known
-    :param aliases: other symbols for the gene, comma-separated (e.g.,
-        ``AT1,ATA,ATC``), or ``None`` if not known
-    """
-
-    hgnc: str
-    maploc: str | None
-    descr: str | None
-    summary: str | None
-    aliases: str | None
-
-
-@dataclass(frozen=True, slots=True)
 class TranscriptInfo:
     """A transcript as aligned to a reference sequence, with its CDS bounds.
 
