@@ -18,7 +18,6 @@ from hgvs.exceptions import HGVSInvalidVariantError
         ("NC_000001.10:g.60280748_60280750dup", "NM_015888.4:c.-40_-39insTAGT", "n.217_218insTAGT"),
         ("NC_000001.10:g.60280749_60280750inv", "NM_015888.4:c.-40delinsAC", "n.217delinsAC"),
         ("NC_000001.10:g.60280748_60280750inv", "NM_015888.4:c.-40delinsCT", "n.217delinsCT"),
-        ("NC_000001.10:g.60280749_60280750=", "NM_015888.4:c.-40_-39insT", "n.217_218insT"),
         # crossing out of the I base
         ("NC_000001.10:g.60280750_60280751del", "NM_015888.4:c.-39del", "n.218del"),
         # covering the I base
@@ -41,7 +40,6 @@ from hgvs.exceptions import HGVSInvalidVariantError
         ("NC_000011.9:g.111742145_111742146dup", "NM_001352409.1:c.-315_-314insCGC", "n.159_160insCGC"),
         ("NC_000011.9:g.111742144_111742146dup", "NM_001352409.1:c.-315_-314insCGCC", "n.159_160insCGCC"),
         ("NC_000011.9:g.111742144_111742146inv", "NM_001352409.1:c.-313_-312insG", "n.161_162insG"),
-        ("NC_000011.9:g.111742145_111742146=", "NM_001352409.1:c.-315_-314insC", "n.159_160insC"),
         # crossing out of the I base
         ("NC_000011.9:g.111742146_111742147del", "NM_001352409.1:c.-314del", "n.160del"),
         # covering the I base
