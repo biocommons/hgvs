@@ -49,16 +49,18 @@ class Test_VariantMapper_Exceptions(unittest.TestCase):
                 var_p = self.vm.c_to_p(self.hp.parse_hgvs_variant(hgvs_c))
                 assert str(var_p) == expected
 
-    def test_c_to_p_frameshift_with_stop_in_place_is_not_fs(self):
-        """A frame-shifting edit that changes residues but rebuilds the stop codon at
-        the reference position leaves the C-terminus intact, so it is described by
-        its changed residues rather than as ``fs`` (#960)."""
+    def test_c_to_p_frameshift_with_stop_in_place_is_fs(self):
+        """A frame-shifting edit that changes the protein is described as ``fs`` even
+        when the new stop lands at the reference stop position (#1002)."""
         cases = [
-            ("NM_206933.4:c.15604_15608delinsTTTT", "NP_996816.3:p.(Leu5202Phe)"),
-            ("NM_000206.3:c.1098_1099insCGTGAAA", "NP_000197.1:p.(Pro367Arg)"),
-            ("NM_000206.3:c.1094_1100dup", "NP_000197.1:p.(Glu368_Thr369delinsLysAla)"),
-            ("NM_005356.5:c.1526_*1delinsACTG", "NP_005347.3:p.(Pro509His)"),
-            # control: the stop moves, so this remains a frameshift
+            ("NM_206933.4:c.15604_15608delinsTTTT", "NP_996816.3:p.(Leu5202PhefsTer2)"),
+            ("NM_000206.3:c.1098_1099insCGTGAAA", "NP_000197.1:p.(Pro367ArgfsTer4)"),
+            ("NM_000206.3:c.1094_1100dup", "NP_000197.1:p.(Glu368LysfsTer3)"),
+            ("NM_005356.5:c.1526_*1delinsACTG", "NP_005347.3:p.(Pro509HisfsTer2)"),
+            # ClinVar variants with a long shifted stretch ending at the reference stop
+            ("NM_000089.3:c.4001_4004delATAA", "NP_000080.2:p.(Asn1334SerfsTer34)"),
+            ("NM_005208.4:c.585_588delGAGA", "NP_005199.2:p.(Arg196SerfsTer21)"),
+            # control: the stop moves
             ("NM_206933.4:c.15604del", "NP_996816.3:p.(Leu5202CysfsTer31)"),
         ]
         for hgvs_c, expected in cases:
