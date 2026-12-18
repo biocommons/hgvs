@@ -1,0 +1,61 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit pilot (#983): advisory review only; not a required check.
+language: en-US
+
+reviews:
+  profile: chill
+  auto_approvals:
+    enabled: false
+  high_level_summary: false  # don't rewrite contributors' PR descriptions
+  poem: false
+  sequence_diagrams: false
+  estimate_code_review_effort: false
+  related_issues: false
+  related_prs: false
+  suggested_labels: false
+  suggested_reviewers: false
+  in_progress_fortune: false
+
+  auto_review:
+    enabled: true
+    drafts: false
+    ignore_usernames:
+      - "dependabot[bot]"
+      - "renovate[bot]"
+      - "pre-commit-ci[bot]"
+
+  path_filters:
+    - "!tests/data/**"
+    - "!tests/cassettes/**"
+    - "!tests/issues/cassettes/**"
+    - "!archive/**"
+    - "!docs/hgvs_railroad/**"
+    - "!docs/images/**"
+    - "!**/*.svg"
+    - "!**/*.ipynb"
+    - "!uv.lock"
+
+  path_instructions:
+    - path: "src/**/*.py"
+      instructions: |
+        Focus on correctness: HGVS nomenclature semantics, coordinate
+        systems and off-by-one errors (0- vs 1-based, interbase), strand
+        handling, normalization edge cases, and public API compatibility.
+        Ignore formatting and lint-level style; CI enforces ruff.
+    - path: "src/**/*.pymeta"
+      instructions: |
+        Parsley grammar. Check that rule changes don't break existing
+        accepted syntax or alter precedence unintentionally.
+    - path: "tests/**/*.py"
+      instructions: |
+        Check that tests assert the intended behavior and cover edge cases
+        of the change; don't nitpick test style.
+
+  tools:
+    ruff:
+      enabled: false  # duplicates CI
+    languagetool:
+      enabled: false  # prose nitpicks
+
+chat:
+  art: false

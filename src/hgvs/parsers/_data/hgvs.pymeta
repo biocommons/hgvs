@@ -192,9 +192,10 @@ fsext_offset = num|'?'| (-> None)
 # sequences of NA/AA
 dna_seq = <dna+>
 rna_seq = <rna+>
-aat13_seq = <aat3_seq> | <aat1_seq>
+aat13_seq = aat3_seq | <aat1_seq>
 aat1_seq = <term1> | <aa1+ term1?>
-aat3_seq = <term3> | <aa3+ term3?>
+# a trailing '*' is normalized to 'Ter' so that aa_to_aa1() converts the whole sequence (#982)
+aat3_seq = <term3> | <aa3+>:s (('*' -> 'Ter') | <term3?>):t -> s + t
 aa13_seq = <aa3_seq> | <aa1_seq>
 aa1_seq = <aa1+>
 aa3_seq = <aa3+>

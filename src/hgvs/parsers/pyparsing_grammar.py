@@ -156,8 +156,10 @@ class HGVSGrammar:
         self.aat1_seq = pp.Combine(self.term1) | pp.Combine(
             self.aa1[1, ...] + pp.Optional(self.term1)
         )
+        # a trailing '*' is normalized to 'Ter' so that aa_to_aa1() converts the whole sequence (#982)
+        _star_ter = pp.Literal("*").add_parse_action(pp.replace_with("Ter"))
         self.aat3_seq = pp.Combine(self.term3) | pp.Combine(
-            self.aa3[1, ...] + pp.Optional(self.term3)
+            self.aa3[1, ...] + pp.Optional(self.term3 | _star_ter)
         )
         self.aat13_seq = self.aat3_seq | self.aat1_seq
         self.aa13_seq = self.aa3_seq | self.aa1_seq
