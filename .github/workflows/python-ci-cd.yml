@@ -1,19 +1,23 @@
 name: Python CI/CD
 
+# Each event runs CI once, so no job-level `if:` is needed:
+# - push: main and tags only (tags publish); PR branches run via pull_request
+# - pull_request: PRs from this repo and forks
+# - merge_group: merge queue commits; required checks must report here
 on:
-  push:           # branch or tag push on *this* repo
-  pull_request:   # PR on *this or forked* repo
+  push:
+    branches: [main]
+    tags: ["*"]
+  pull_request:
+  merge_group:
 
 jobs:
   python-ci-cd:
     name: Python CI/CD
-    # run on all pushes and on PRs from forks;
-    # i.e., skip PRs on this repo because their push already triggered CI
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     permissions:
       contents: write   # for gh-pages docs deploy
       id-token: write   # for Codecov OIDC
-    uses: biocommons/.github/.github/workflows/python-ci-cd.yml@2
+    uses: biocommons/.github/.github/workflows/_python-ci-cd.yml@3
     with:
       # tagged commits (tags) trigger publishing to PyPI and docs
       publish: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}

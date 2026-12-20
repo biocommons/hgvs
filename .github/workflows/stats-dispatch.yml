@@ -1,0 +1,18 @@
+# Trigger a biocommons/github-stats refresh on issue activity and pushes to main.
+# See biocommons/github-stats#40. Runs only in biocommons repos, so copies of this
+# file elsewhere (e.g., repos made from template-py) do nothing.
+
+name: 'Dispatch stats refresh'
+on:
+  issues:
+    types: [opened, closed, reopened]
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  stats-dispatch:
+    if: github.repository_owner == 'biocommons'
+    uses: biocommons/.github/.github/workflows/_stats-dispatch.yml@3
+    secrets: inherit

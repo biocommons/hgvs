@@ -10,7 +10,6 @@ import hgvs
 from ..decorators.lru_cache import LEARN, RUN, VERIFY, lru_cache
 from ..utils.PersistentDict import PersistentDict
 from .models import (
-    GeneInfo,
     TranscriptExon,
     TranscriptIdentityInfo,
     TranscriptInfo,
@@ -65,7 +64,6 @@ class Interface(metaclass=abc.ABCMeta):
         ===========================  =============================
         method                       returns
         ===========================  =============================
-        ``get_gene_info``            ``GeneInfo`` or ``None``
         ``get_similar_transcripts``  list of ``TranscriptSimilarity``
         ``get_tx_exons``             list of ``TranscriptExon``
         ``get_tx_for_gene``          list of ``TranscriptInfo``
@@ -83,8 +81,7 @@ class Interface(metaclass=abc.ABCMeta):
         fields, and a missing or extra key raises ``TypeError``.  A
         provider that returns whole UTA rows (``select *``) must narrow
         them to the model's fields first.  Field values keep their
-        version 4 types.  ``get_gene_info`` returns ``None`` for an
-        unknown gene, as version 4 did.
+        version 4 types.
 
         Caching, schema checking and any extra attributes (``url``,
         ``seqfetcher``, ...) remain those of the wrapped provider.
@@ -126,9 +123,6 @@ class Interface(metaclass=abc.ABCMeta):
         )
         self.get_acs_for_protein_seq = lru_cache(maxsize=maxsize, mode=self.mode, cache=self.cache)(
             self.get_acs_for_protein_seq
-        )
-        self.get_gene_info = lru_cache(maxsize=maxsize, mode=self.mode, cache=self.cache)(
-            self.get_gene_info
         )
         self.get_pro_ac_for_tx_ac = lru_cache(maxsize=maxsize, mode=self.mode, cache=self.cache)(
             self.get_pro_ac_for_tx_ac
@@ -193,10 +187,6 @@ class Interface(metaclass=abc.ABCMeta):
 
     @abc.abstractmethod
     def get_assembly_map(self, assembly_name):
-        pass
-
-    @abc.abstractmethod
-    def get_gene_info(self, gene: str) -> GeneInfo | None:
         pass
 
     @abc.abstractmethod
@@ -302,13 +292,6 @@ class _V4Bridge(Interface):
 
     def get_tx_for_gene(self, gene: str) -> list[TranscriptInfo]:
         return [TranscriptInfo(**r) for r in self._provider.get_tx_for_gene(gene)]
-
-    def get_gene_info(self, gene: str) -> GeneInfo | None:
-        # an unknown gene is None in both versions
-        row = self._provider.get_gene_info(gene)
-        if row is None:
-            return None
-        return GeneInfo(**row)
 
     def get_similar_transcripts(self, tx_ac: str) -> list[TranscriptSimilarity]:
         return [TranscriptSimilarity(**r) for r in self._provider.get_similar_transcripts(tx_ac)]
