@@ -29,14 +29,10 @@ class AltSeqToHgvsp:
         self._ref_seq = self._ref_data.aa_sequence
         self._alt_seq = self._alt_data.aa_sequence
         self._is_frameshift = self._alt_data.is_frameshift
-        # An edit that shifts the reading frame is only described as a frameshift (``fs``)
-        # when the C-terminus changes too. If the protein is unchanged, or the alt protein
-        # terminates at the reference stop position, it is described by its changed residues
-        # (=, sub, delins). A missing stop counts as moved: the new C-terminus is unknown.
-        # (aa sequences are str, or an empty list when there is no protein)
-        alt_stop = "".join(self._alt_seq).find("*")
-        stop_moved = alt_stop == -1 or alt_stop != "".join(self._ref_seq).find("*")
-        self._describe_as_fs = self._is_frameshift and stop_moved and self._alt_seq != self._ref_seq
+        # An edit that shifts the reading frame is described as a frameshift (``fs``) whenever
+        # the protein changes, even if the new stop lands at the reference stop position
+        # (#1002). If the protein is unchanged, it is described as silent (#960).
+        self._describe_as_fs = self._is_frameshift and self._alt_seq != self._ref_seq
         self._frameshift_start = self._alt_data.frameshift_start
         self._is_substitution = self._alt_data.is_substitution
         self._is_ambiguous = self._alt_data.is_ambiguous
