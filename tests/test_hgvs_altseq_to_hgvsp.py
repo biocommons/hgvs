@@ -85,6 +85,19 @@ def test_unchanged_protein_names_changed_codon(alt_tx, variant_start_aa, expecte
     assert actual == expected
 
 
+def test_silent_change_in_last_codon_without_stop_is_not_an_extension():
+    """If the reference has no stop codon, its last residue is an ordinary residue."""
+    actual = _build(
+        "MKL",
+        "MKL",
+        variant_start_aa=2,
+        is_frameshift=False,
+        ref_tx="ATGAAACTG",
+        alt_tx="ATGAAACTC",
+    )
+    assert actual == "NP_TEST.1:p.(Leu3=)"
+
+
 def test_5utr_change_is_not_described_at_the_stop_codon():
     """A delins across the start of the CDS that only changes the 5'UTR
     (``c.-1_1delinsGA``) changes no codon, but the stop codon is not involved."""

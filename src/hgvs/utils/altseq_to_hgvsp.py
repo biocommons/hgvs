@@ -211,7 +211,7 @@ class AltSeqToHgvsp:
             aa_start = aa_end = AAPosition(base=start, aa=deletion[0])
             ref = ""
 
-        elif start == len(self._ref_seq):  # extension
+        elif start == len(self._ref_seq) and insertion != deletion:  # extension
             if not insertion:
                 # the stop codon is lost but the transcript ends there (e.g. a stop codon
                 # completed by the poly(A) tail), so the new C-terminus cannot be predicted
