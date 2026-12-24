@@ -1,5 +1,7 @@
 """Check protein consequences and formatting for coding variants."""
 
+from __future__ import annotations
+
 import csv
 import re
 from pathlib import Path

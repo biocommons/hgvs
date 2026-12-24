@@ -1,5 +1,7 @@
 """Check genomic, transcript, and protein mappings against TSV records."""
 
+from __future__ import annotations
+
 import csv
 import re
 from pathlib import Path
