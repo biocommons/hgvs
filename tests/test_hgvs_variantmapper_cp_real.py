@@ -1,105 +1,49 @@
+"""Check protein consequences and formatting for coding variants."""
+
+from __future__ import annotations
+
 import csv
-import os
 import re
-import unittest
+from pathlib import Path
 
-import hgvs.dataproviders.uta
-import hgvs.parsers
-import hgvs.variantmapper
-from support import CACHE
+import pytest
 
-# Real data - cp tests
+from hgvs.parsers import Parser
+from hgvs.variantmapper import VariantMapper
 
 
-def gcp_file_reader(fn):
-    rdr = csv.DictReader(open(fn), delimiter="\t")  # noqa: PTH123, SIM115
-    for rec in rdr:
-        if rec["id"].startswith("#"):
-            continue
-        yield rec
+def extension_cases() -> list[pytest.ParameterSet]:
+    """Load complete coding and protein pairs from the extension examples."""
+    with (Path(__file__).parent / "data" / "ext.tsv").open() as fh:
+        return [
+            pytest.param(row["HGVSc"], row["HGVSp"], id=row["id"])
+            for row in csv.DictReader(fh, delimiter="\t")
+            if not row["id"].startswith("#") and row["HGVSc"] and row["HGVSp"]
+        ]
 
 
-class TestHgvsCToPReal(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.hdp = hgvs.dataproviders.uta.connect(
-            mode=os.environ.get("HGVS_CACHE_MODE", "run"), cache=CACHE
-        )
-        cls._hm = hgvs.variantmapper.VariantMapper(cls.hdp)
-        cls._hp = hgvs.parsers.Parser()
-        cls._failed = []
+@pytest.mark.parametrize(("coding", "expected"), extension_cases())
+def test_c_to_p_ext(parser: Parser, vm: VariantMapper, coding: str, expected: str) -> None:
+    """Accept either stop codon spelling in protein extensions."""
+    var_c = parser.parse_hgvs_variant(re.sub(r"dup[0-9]+$", "dup", coding))
 
-    def test_c_to_p_ext(self):
-        infilename = "ext.tsv"
-        outfilename = "ext.out"
-        infile = os.path.join(os.path.dirname(__file__), "data", infilename)  # noqa: PTH118, PTH120
-        outfile = os.path.join(os.path.dirname(__file__), "data", outfilename)  # noqa: PTH118, PTH120
-        self._run_cp_test(infile, outfile)
+    actual = str(vm.c_to_p(var_c, expected.partition(":")[0]))
 
-    #
-    # internal methods
-    #
+    assert actual in (expected, expected.replace("*", "Ter"))
 
-    def _run_cp_test(self, infile, outfile):
-        with open(outfile, "w") as out:  # noqa: PTH123
-            out.write("id\tHGVSg\tHGVSc\tHGVSp\tConverterResult\tError\n")
-            self._dup_regex = re.compile(r"dup[0-9]+$")
-            for rec in gcp_file_reader(infile):
-                self._run_comparison(rec, out)
-        msg = f"# failed: {len(self._failed)}"
-        assert len(self._failed) == 0, msg
 
-    def _run_comparison(self, rec, out):
-        (row_id, hgvsg, hgvsc, hgvsp_expected) = (
-            rec["id"],
-            rec["HGVSg"],
-            rec["HGVSc"],
-            rec["HGVSp"],
-        )
+def test_c_to_p_format(parser: Parser, vm: VariantMapper) -> None:
+    """Check both display settings for an uncertain start codon."""
+    var_c = parser.parse_hgvs_variant("NM_022464.4:c.3G>A")
 
-        hgvsc = self._dup_regex.sub("dup", hgvsc)  # cleanup dupN
+    var_p = vm.c_to_p(var_c, "NP_071909.1")
 
-        if not row_id.startswith("#") and hgvsc and hgvsp_expected:
-            try:
-                var_c = self._hp.parse_hgvs_variant(hgvsc)
-                var_p = self._hm.c_to_p(
-                    var_c, hgvsp_expected.split(":", maxsplit=1)[0]
-                )  # hack until p.?, p.= etc parse
-                hgvsp_actual = str(var_p)
-
-                if hgvsp_expected != hgvsp_actual:
-                    if hgvsp_expected.replace("*", "Ter") == hgvsp_actual:
-                        pass
-                    else:
-                        self._append_fail(
-                            out, row_id, hgvsg, hgvsc, hgvsp_expected, hgvsp_actual, "MISMATCH"
-                        )
-            except Exception as e:
-                self._append_fail(
-                    out, row_id, hgvsg, hgvsc, hgvsp_expected, "NO_OUTPUT_EXCEPTION", e.message
-                )
-
-    def _append_fail(self, out, row_id, hgvsg, hgvsc, hgvsp_expected, hgvsp_actual, msg):
-        self._failed.append((row_id, hgvsg, hgvsc, hgvsp_expected, hgvsp_actual, msg))
-        out.write(f"{row_id}\t{hgvsg}\t{hgvsc}\t{hgvsp_expected}\t{hgvsp_actual}\t{msg}\n")
-
-    def test_c_to_p_format(self):
-        hgvsc = "NM_022464.4:c.3G>A"
-        hgvsp_expected = "NP_071909.1:p.Met1?"
-        hgvsp_expected_alternative = "NP_071909.1:p.?"
-
-        var_c = self._hp.parse_hgvs_variant(hgvsc)
-        var_p = self._hm.c_to_p(var_c, hgvsp_expected.split(":", maxsplit=1)[0])
-
-        default_format_p = var_p.format()
-        assert hgvsp_expected == default_format_p
-
-        alt_format_p = var_p.format(conf={"p_init_met": False})
-        assert hgvsp_expected_alternative == alt_format_p
+    assert var_p.format() == "NP_071909.1:p.Met1?"
+    assert var_p.format(conf={"p_init_met": False}) == "NP_071909.1:p.?"
 
 
 if __name__ == "__main__":
-    unittest.main()
+    raise SystemExit(pytest.main([__file__]))
 
 # <LICENSE>
 # Copyright 2018 HGVS Contributors (https://github.com/biocommons/hgvs)

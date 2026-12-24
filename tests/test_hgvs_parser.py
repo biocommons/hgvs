@@ -1,5 +1,6 @@
+"""Test HGVS parsing, formatting, and grammar synchronization."""
+
 import hashlib
-import pprint
 import re
 import unittest
 from pathlib import Path
@@ -60,7 +61,34 @@ def test_parser_variants_with_no_transcript_gene_names(parser):
         parser.parse("BOGUS/EXCELLENT:c.22+1A>T")  # contains invalid character
 
 
+def parser_examples(filename: str) -> list[str]:
+    """Read active examples from a parser data file."""
+    lines = (Path(__file__).parent / "data" / filename).read_text().splitlines()
+
+    return [line for raw in lines if (line := raw.strip()) and not line.startswith("#")]
+
+
+@pytest.mark.parametrize("variant", parser_examples("gauntlet"))
+def test_parser_gauntlet(parser: hgvs.parsers.Parser, variant: str) -> None:
+    """Round-trip valid variants without truncating reference sequences."""
+    parsed = parser.parse_hgvs_variant(variant)
+
+    assert parsed.format(conf={"max_ref_length": None}) == variant
+
+
+@pytest.mark.quick
+@pytest.mark.parametrize("example", parser_examples("reject"))
+def test_parser_reject(parser: hgvs.parsers.Parser, example: str) -> None:
+    """Reject invalid variants listed with their reasons."""
+    variant, _reason = example.split("\t")
+
+    with pytest.raises(HGVSParseError):
+        parser.parse_hgvs_variant(variant)
+
+
 class Test_Parser(unittest.TestCase):
+    """Check parser shortcuts, special protein edits, and generated grammar."""
+
     longMessage = True
 
     @classmethod
@@ -70,33 +98,6 @@ class Test_Parser(unittest.TestCase):
     def test_parser_parse_shorthand(self):
         v = "NM_01234.5:c.22+1A>T"
         assert self.parser.parse_hgvs_variant(v) == self.parser.parse(v)
-
-    def test_parser_gauntlet(self):
-        fn = Path(__file__).parent / "data" / "gauntlet"
-        with fn.open() as fh:
-            for line in fh:
-                var = line.strip()
-                if var.startswith("#") or var == "":
-                    continue
-                v = self.parser.parse_hgvs_variant(var)
-                self.assertEqual(
-                    var,
-                    v.format(conf={"max_ref_length": None}),
-                    "parse-format roundtrip failed:" + pprint.pformat(v.posedit),
-                )
-
-    @pytest.mark.quick
-    def test_parser_reject(self):
-        fn = Path(__file__).parent / "data" / "reject"
-        with fn.open() as fh:
-            for line in fh:
-                var, msg = line.strip().split("\t")
-                if var.startswith("#") or var == "":
-                    continue
-                with self.assertRaises(
-                    HGVSParseError, msg=f"expected HGVSParseError: {var} ({msg})"
-                ):
-                    self.parser.parse_hgvs_variant(var)
 
     @pytest.mark.quick
     def test_parser_posedit_special(self):
@@ -146,7 +147,7 @@ class Test_Parser(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    raise SystemExit(pytest.main([__file__]))
 
 # <LICENSE>
 # Copyright 2018 HGVS Contributors (https://github.com/biocommons/hgvs)

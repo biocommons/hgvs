@@ -1,22 +1,18 @@
+"""Check genomic, transcript, and protein mappings against TSV records."""
+
+from __future__ import annotations
+
 import csv
 import re
-import unittest
 from pathlib import Path
 
 import pytest
 
+from hgvs.parsers import Parser
+from hgvs.variantmapper import VariantMapper
 
-def gxp_file_reader(fn):
-    with Path(fn).open() as fh:
-        for rec in csv.DictReader(fh, delimiter="\t"):
-            if rec["id"].startswith("#"):
-                continue
-            yield rec
-
-
-@pytest.mark.usefixtures("variant_mapper_setup")
-@pytest.mark.mapping
-class Test_VariantMapper(unittest.TestCase):
+DATA = Path(__file__).parent / "data" / "gcp"
+DATASETS = [
     # ZCCHC3 -- one exon, + strand
     # reece@[local]/uta_dev=> select hgnc,alt_strand,n_exons,tx_ac,alt_ac,s_cigars,cds_start_i,cds_end_i from bermuda.bermuda_data_mv where tx_ac = "NM_033089.6";
     # ┌────────┬────────────┬─────────┬─────────────┬──────────────┬─────────────┬─────────────┬───────────┐
@@ -24,10 +20,7 @@ class Test_VariantMapper(unittest.TestCase):
     # ├────────┼────────────┼─────────┼─────────────┼──────────────┼─────────────┼─────────────┼───────────┤
     # │ ZCCHC3 │          1 │       1 │ NM_033089.6 │ NC_000020.10 │ 484=3I2275= │          24 │      1236 │
     # └────────┴────────────┴─────────┴─────────────┴──────────────┴─────────────┴─────────────┴───────────┘
-    def test_ZCCHC3_dbSNP(self):
-        for rec in gxp_file_reader("tests/data/gcp/ZCCHC3-dbSNP.tsv"):
-            self._test_gxp_mapping(rec)
-
+    "ZCCHC3-dbSNP",
     # ORAI1 -- two exons, + strand
     # reece@[local]/uta_dev=> select hgnc,alt_strand,n_exons,tx_ac,alt_ac,s_cigars,cds_start_i,cds_end_i from bermuda.bermuda_data_mv where tx_ac = "NM_032790.3";
     # ┌───────┬────────────┬─────────┬─────────────┬──────────────┬──────────────────┬─────────────┬───────────┐
@@ -35,10 +28,7 @@ class Test_VariantMapper(unittest.TestCase):
     # ├───────┼────────────┼─────────┼─────────────┼──────────────┼──────────────────┼─────────────┼───────────┤
     # │ ORAI1 │          1 │       2 │ NM_032790.3 │ NC_000012.11 │ 319=6I177=;1000= │         193 │      1099 │
     # └───────┴────────────┴─────────┴─────────────┴──────────────┴──────────────────┴─────────────┴───────────┘
-    def test_ORAI1_dbSNP(self):
-        for rec in gxp_file_reader("tests/data/gcp/ORAI1-dbSNP.tsv"):
-            self._test_gxp_mapping(rec)
-
+    "ORAI1-dbSNP",
     # FOLR3 -- multiple exons, + strand
     # reece@[local]/uta_dev=> select hgnc,alt_strand,n_exons,tx_ac,alt_ac,s_cigars,cds_start_i,cds_end_i from bermuda.bermuda_data_mv where tx_ac = "NM_000804.2";
     # ┌───────┬────────────┬─────────┬─────────────┬─────────────┬──────────────────────────────┬─────────────┬───────────┐
@@ -46,11 +36,8 @@ class Test_VariantMapper(unittest.TestCase):
     # ├───────┼────────────┼─────────┼─────────────┼─────────────┼──────────────────────────────┼─────────────┼───────────┤
     # │ FOLR3 │          1 │       5 │ NM_000804.2 │ NC_000011.9 │ 44=;174=;150=2D37=;136=;304= │          50 │       788 │
     # └───────┴────────────┴─────────┴─────────────┴─────────────┴──────────────────────────────┴─────────────┴───────────┘
-    def test_FOLR3_dbSNP(self):
-        # TODO: CORE-158: g-to-c mapped insertions have incorrect interval bounds
-        for rec in gxp_file_reader("tests/data/gcp/FOLR3-dbSNP.tsv"):
-            self._test_gxp_mapping(rec)
-
+    # TODO: CORE-158: g-to-c mapped insertions have incorrect interval bounds
+    "FOLR3-dbSNP",
     # ADRA2B -- one exon, - strand
     # reece@[local]/uta_dev=> select hgnc,alt_strand,n_exons,tx_ac,alt_ac,s_cigars,cds_start_i,cds_end_i from bermuda.bermuda_data_mv where tx_ac = "NM_000682.5";
     # ┌────────┬────────────┬─────────┬─────────────┬──────────────┬─────────────┬─────────────┬───────────┐
@@ -58,10 +45,7 @@ class Test_VariantMapper(unittest.TestCase):
     # ├────────┼────────────┼─────────┼─────────────┼──────────────┼─────────────┼─────────────┼───────────┤
     # │ ADRA2B │         -1 │       1 │ NM_000682.5 │ NC_000002.11 │ 891=9D2375= │           0 │      1353 │
     # └────────┴────────────┴─────────┴─────────────┴──────────────┴─────────────┴─────────────┴───────────┘
-    def test_ADRA2B_dbSNP(self):
-        for rec in gxp_file_reader("tests/data/gcp/ADRA2B-dbSNP.tsv"):
-            self._test_gxp_mapping(rec)
-
+    "ADRA2B-dbSNP",
     # JRK -- multiple exons, - strand
     # reece@[local]/uta_dev=> select hgnc,alt_strand,n_exons,tx_ac,alt_ac,s_cigars,cds_start_i,cds_end_i from bermuda.bermuda_data_mv where tx_ac = "NM_001077527.1";
     # ┌──────┬────────────┬─────────┬────────────────┬──────────────┬───────────────────────┬─────────────┬───────────┐
@@ -69,108 +53,83 @@ class Test_VariantMapper(unittest.TestCase):
     # ├──────┼────────────┼─────────┼────────────────┼──────────────┼───────────────────────┼─────────────┼───────────┤
     # │ JRK  │         -1 │       3 │ NM_001077527.1 │ NC_000008.10 │ 52=;1844=2I199=;1483= │         514 │      2185 │
     # └──────┴────────────┴─────────┴────────────────┴──────────────┴───────────────────────┴─────────────┴───────────┘
-    def test_JRK_dbSNP(self):
-        # TODO: CORE-157: del26 on -1 strands gets reverse complemented as del62
-        for rec in gxp_file_reader("tests/data/gcp/JRK-dbSNP.tsv"):
-            self._test_gxp_mapping(rec)
+    # TODO: CORE-157: del26 on -1 strands gets reverse complemented as del62
+    "JRK-dbSNP",
+    "NEFL-dbSNP",
+    "DNAH11-HGMD",
+    "DNAH11-dbSNP-NM_003777",
+    "DNAH11-dbSNP-NM_001277115",
+    "regression",
+    "DNAH11-dbSNP",
+    "real",
+    "noncoding",
+]
+MARKS = {"regression": [pytest.mark.regression], "DNAH11-dbSNP": [pytest.mark.extra]}
 
-    def test_NEFL_dbSNP(self):
-        for rec in gxp_file_reader("tests/data/gcp/NEFL-dbSNP.tsv"):
-            self._test_gxp_mapping(rec)
 
-    def test_DNAH11_hgmd(self):
-        for rec in gxp_file_reader("tests/data/gcp/DNAH11-HGMD.tsv"):
-            self._test_gxp_mapping(rec)
+def mapping_cases() -> list[pytest.ParameterSet]:
+    """Identify each mapping by dataset, source line, and record ID."""
+    cases = []
+    for dataset in DATASETS:
+        with (DATA / f"{dataset}.tsv").open() as fh:
+            reader = csv.DictReader(fh, delimiter="\t")
+            for row in reader:
+                if row["id"].startswith("#"):
+                    continue
 
-    def test_DNAH11_dbSNP_NM_003777(self):
-        for rec in gxp_file_reader("tests/data/gcp/DNAH11-dbSNP-NM_003777.tsv"):
-            self._test_gxp_mapping(rec)
+                cases.append(
+                    pytest.param(
+                        row["HGVSg"],
+                        row["HGVSc"],
+                        row["HGVSp"],
+                        id=f"{dataset}-{reader.line_num}-{row['id']}",
+                        marks=MARKS.get(dataset, ()),
+                    )
+                )
 
-    def test_DNAH11_dbSNP_NM_001277115(self):
-        for rec in gxp_file_reader("tests/data/gcp/DNAH11-dbSNP-NM_001277115.tsv"):
-            self._test_gxp_mapping(rec)
+    return cases
 
-    @pytest.mark.regression
-    def test_regression(self):
-        for rec in gxp_file_reader("tests/data/gcp/regression.tsv"):
-            self._test_gxp_mapping(rec)
 
-    @pytest.mark.extra
-    def test_DNAH11_dbSNP_full(self):
-        for rec in gxp_file_reader("tests/data/gcp/DNAH11-dbSNP.tsv"):
-            self._test_gxp_mapping(rec)
+def without_deleted_sequence(variant: str) -> str:
+    """Ignore optional deleted bases in delins descriptions."""
+    return re.sub(r"del\w+ins", "delins", variant)
 
-    def test_real(self):
-        for rec in gxp_file_reader("tests/data/gcp/real.tsv"):
-            self._test_gxp_mapping(rec)
 
-    def test_noncoding(self):
-        for rec in gxp_file_reader("tests/data/gcp/noncoding.tsv"):
-            self._test_gxp_mapping(rec)
+@pytest.mark.mapping
+@pytest.mark.parametrize(("genomic", "transcript", "protein"), mapping_cases())
+def test_gxp_mapping(
+    parser: Parser, vm: VariantMapper, genomic: str, transcript: str, protein: str | None
+) -> None:
+    """Check both mapping directions and the protein consequence when supplied."""
+    var_g = parser.parse_hgvs_variant(genomic)
+    var_x = parser.parse_hgvs_variant(transcript)
+    assert var_x.type in {"c", "n"}
 
-    def _test_gxp_mapping(self, rec):
-        """given one record (row) of g, c/n/r, and p (optional) test variants, map
-        g->c/n/r, c/n/r->g, and c->p and verify equivalence
+    to_transcript = vm.g_to_c if var_x.type == "c" else vm.g_to_n
+    mapped_x = to_transcript(var_g, var_x.ac)
 
-        """
+    assert without_deleted_sequence(str(mapped_x)) == without_deleted_sequence(str(var_x))
 
-        def _rm_del_seq(vs):
-            return re.sub(r"del\w+ins", "delins", vs)
+    to_genome = vm.c_to_g if var_x.type == "c" else vm.n_to_g
+    mapped_g = to_genome(var_x, var_g.ac)
 
-        var_g = self.hp.parse_hgvs_variant(rec["HGVSg"])
-        var_x = self.hp.parse_hgvs_variant(rec["HGVSc"])
-        var_p = (
-            self.hp.parse_hgvs_variant(rec["HGVSp"])
-            if rec["HGVSp"] is not None and rec["HGVSp"] != ""
-            else None
-        )
+    assert without_deleted_sequence(str(mapped_g)) == without_deleted_sequence(str(var_g))
 
-        # g -> x
-        if var_x.type == "c":
-            var_x_test = self.vm.g_to_c(var_g, var_x.ac)
-        elif var_x.type == "n":
-            var_x_test = self.vm.g_to_n(var_g, var_x.ac)
-        self.assertEqual(
-            _rm_del_seq(str(var_x)),
-            _rm_del_seq(str(var_x_test)),
-            msg="{} != {} (g>t; {}; HGVSg={})".format(
-                str(var_x_test), str(var_x), rec["id"], rec["HGVSg"]
-            ),
-        )
+    if not protein:
+        return
 
-        # c,n -> g
-        if var_x.type == "c":
-            var_g_test = self.vm.c_to_g(var_x, var_g.ac)
-        elif var_x.type == "n":
-            var_g_test = self.vm.n_to_g(var_x, var_g.ac)
-        self.assertEqual(
-            _rm_del_seq(str(var_g)),
-            _rm_del_seq(str(var_g_test)),
-            msg="{} != {} (t>g; {}; HGVSc={})".format(
-                str(var_g_test), str(var_g), rec["id"], rec["HGVSc"]
-            ),
-        )
+    var_p = parser.parse_hgvs_variant(protein)
+    expected = str(var_p)
+    mapped_p = vm.c_to_p(var_x, var_p.ac)
 
-        if var_p is not None:
-            # c -> p
-            hgvs_p_exp = str(var_p)
-            var_p_test = self.vm.c_to_p(var_x, var_p.ac)
+    if var_p.posedit and not var_p.posedit.uncertain:
+        mapped_p.posedit.uncertain = False
 
-            if var_p.posedit and not var_p.posedit.uncertain:
-                # if expected value isn't uncertain, strip uncertain from test
-                var_p_test.posedit.uncertain = False
+    actual = str(mapped_p)
+    if expected.endswith("Ter"):
+        actual = re.sub(r"Ter\d+$", "Ter", actual)
 
-            hgvs_p_test = str(var_p_test)
-
-            if re.search(r"Ter$", hgvs_p_exp):
-                # if expected value doesn't have a count, strip it from the test
-                hgvs_p_test = re.sub(r"Ter\d+$", "Ter", hgvs_p_test)
-
-            self.assertEqual(
-                hgvs_p_exp,
-                hgvs_p_test,
-                msg="{} != {} ({})".format(hgvs_p_exp, hgvs_p_test, rec["id"]),
-            )
+    assert actual == expected
 
 
 if __name__ == "__main__":
