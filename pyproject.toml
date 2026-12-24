@@ -53,7 +53,6 @@ dependencies = [
   "attrs >= 17.4.0", # https://github.com/biocommons/hgvs/issues/473
   "biocommons.seqrepo >= 0.6.10",
   "bioutils >= 0.5.0,<1.0",
-  "importlib_resources",
   "ipython",
   "parsley",
   "psycopg[binary]",
@@ -93,9 +92,8 @@ Repository = "https://github.com/biocommons/hgvs/"
 [tool.coverage]
 
 [tool.coverage.report]
-exclude_lines = [
-    # Have to re-enable the standard pragma
-    "pragma: no cover",
+# Keep coverage.py's defaults for type-only blocks and overload stubs.
+exclude_also = [
 
     # Don't complain about missing debug-only code:
     "def __repr__",
@@ -146,6 +144,17 @@ pytest-cov = "pytest_cov"
 pyyaml = "yaml"
 ruff = "ruff"
 ty = "ty"
+
+[tool.mypy]
+files = ["src/hgvs"]
+exclude = ["src/hgvs/parsers/generated/"]
+check_untyped_defs = true
+warn_unused_ignores = true
+
+# These dependencies ship without PEP 561 type information.
+[[tool.mypy.overrides]]
+module = ["bioutils.*", "biocommons.seqrepo.*", "ometa.*", "parsley", "uta_align.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 addopts = "--doctest-modules -m 'not extra and not network'"

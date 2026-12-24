@@ -1,7 +1,14 @@
+from __future__ import annotations
+
 import re
+from collections.abc import Sequence
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from hgvs.dataproviders.models import TranscriptExon
 
 
-def build_tx_cigar(exons, strand):
+def build_tx_cigar(exons: Sequence[TranscriptExon], strand: int) -> str | None:
     """builds a single CIGAR string representing an alignment of the
     transcript sequence to a reference sequence, including introns.
     The input exons are expected to be in transcript order, and the
@@ -12,14 +19,19 @@ def build_tx_cigar(exons, strand):
     """
     cigarelem_re = re.compile(r"\d+[=DIMNX]")
 
-    def _reverse_cigar(c):
+    def _reverse_cigar(c: str) -> str:
         return "".join(reversed(cigarelem_re.findall(c)))
 
     if len(exons) == 0:
         return None
 
     # flip orientation of all CIGARs if on - strand
-    cigars = [_reverse_cigar(e.cigar) for e in exons] if strand == -1 else [e.cigar for e in exons]
+    cigars = []
+    for exon in exons:
+        if exon.cigar is None:
+            msg = "Cannot build a transcript alignment without an exon CIGAR"
+            raise ValueError(msg)
+        cigars.append(_reverse_cigar(exon.cigar) if strand == -1 else exon.cigar)
 
     tx_cigar = [cigars[0]]  # exon 1
     for i in range(1, len(cigars)):  # and intron + exon pairs thereafter

@@ -1,9 +1,12 @@
 """Defines the abstract data provider interface"""
 
+from __future__ import annotations
+
 import abc
 import logging
 import os
-from typing import ClassVar
+from os import PathLike
+from typing import Any, ClassVar
 
 import hgvs
 
@@ -44,11 +47,11 @@ class Interface(metaclass=abc.ABCMeta):
     .. _Invitae: http://invitae.com/
     """
 
-    def interface_version(self):
+    def interface_version(self) -> int:
         return 5
 
     @classmethod
-    def from_v4(cls, provider):
+    def from_v4(cls, provider: Any) -> Interface:
         """Bridge a data provider written against interface version 4.
 
         Version 4 providers return plain dicts keyed by the UTA column
@@ -88,7 +91,7 @@ class Interface(metaclass=abc.ABCMeta):
         """
         return _V4Bridge(provider)
 
-    def __init__(self, mode=None, cache=None):
+    def __init__(self, mode: str | None = None, cache: str | PathLike[str] | None = None) -> None:
         """
         :param mode: cache mode (None[default lru cache], 'learn', 'run', 'verify')
         :type mode: str
@@ -105,6 +108,9 @@ class Interface(metaclass=abc.ABCMeta):
 
         self.cache = None
         if self.mode is not None:
+            if cache is None:
+                msg = "A cache path is required in learn, run, or verify mode"
+                raise TypeError(msg)
             if self.mode == LEARN:
                 self.cache = PersistentDict(cache, flag="c")
             else:
@@ -115,42 +121,26 @@ class Interface(metaclass=abc.ABCMeta):
             maxsize = None
             _logger.info("%s: Using unlimited cache size", __file__)
 
-        self.data_version = lru_cache(maxsize=maxsize, mode=self.mode, cache=self.cache)(
-            self.data_version
-        )
-        self.schema_version = lru_cache(maxsize=maxsize, mode=self.mode, cache=self.cache)(
-            self.schema_version
-        )
-        self.get_acs_for_protein_seq = lru_cache(maxsize=maxsize, mode=self.mode, cache=self.cache)(
-            self.get_acs_for_protein_seq
-        )
-        self.get_pro_ac_for_tx_ac = lru_cache(maxsize=maxsize, mode=self.mode, cache=self.cache)(
-            self.get_pro_ac_for_tx_ac
-        )
-        self.get_seq = lru_cache(maxsize=maxsize, mode=self.mode, cache=self.cache)(self.get_seq)
-        self.get_similar_transcripts = lru_cache(maxsize=maxsize, mode=self.mode, cache=self.cache)(
-            self.get_similar_transcripts
-        )
-        self.get_tx_exons = lru_cache(maxsize=maxsize, mode=self.mode, cache=self.cache)(
-            self.get_tx_exons
-        )
-        self.get_tx_for_gene = lru_cache(maxsize=maxsize, mode=self.mode, cache=self.cache)(
-            self.get_tx_for_gene
-        )
-        self.get_tx_for_region = lru_cache(maxsize=maxsize, mode=self.mode, cache=self.cache)(
-            self.get_tx_for_region
-        )
-        self.get_tx_identity_info = lru_cache(maxsize=maxsize, mode=self.mode, cache=self.cache)(
-            self.get_tx_identity_info
-        )
-        self.get_tx_info = lru_cache(maxsize=maxsize, mode=self.mode, cache=self.cache)(
-            self.get_tx_info
-        )
-        self.get_tx_mapping_options = lru_cache(maxsize=maxsize, mode=self.mode, cache=self.cache)(
-            self.get_tx_mapping_options
-        )
+        # Cache bound methods separately for each provider instance.
+        for name in (
+            "data_version",
+            "schema_version",
+            "get_acs_for_protein_seq",
+            "get_pro_ac_for_tx_ac",
+            "get_seq",
+            "get_similar_transcripts",
+            "get_tx_exons",
+            "get_tx_for_gene",
+            "get_tx_for_region",
+            "get_tx_identity_info",
+            "get_tx_info",
+            "get_tx_mapping_options",
+        ):
+            method = getattr(self, name)
+            cached = lru_cache(maxsize=maxsize, mode=self.mode, cache=self.cache)(method)
+            setattr(self, name, cached)
 
-        def _split_version_string(v):
+        def _split_version_string(v: str) -> list[int]:
             versions = list(map(int, v.split(".")))
             if len(versions) < 2:
                 versions += [0]
@@ -171,30 +161,31 @@ class Interface(metaclass=abc.ABCMeta):
     # required_version: what version of the remote schema is required
     # by the subclass? This value is compared to the result of
     # schema_version, which must be implemented by the class.
+    url: object
     required_version: ClassVar[str | None] = None
 
     @abc.abstractmethod
-    def data_version(self):
+    def data_version(self) -> str | None:
         pass
 
     @abc.abstractmethod
-    def schema_version(self):
+    def schema_version(self) -> str:
         pass
 
     @abc.abstractmethod
-    def get_acs_for_protein_seq(self, seq):
+    def get_acs_for_protein_seq(self, seq: str) -> list[str]:
         pass
 
     @abc.abstractmethod
-    def get_assembly_map(self, assembly_name):
+    def get_assembly_map(self, assembly_name: str) -> dict[str, str]:
         pass
 
     @abc.abstractmethod
-    def get_pro_ac_for_tx_ac(self, tx_ac):
+    def get_pro_ac_for_tx_ac(self, tx_ac: str) -> str | None:
         pass
 
     @abc.abstractmethod
-    def get_seq(self, ac, start_i=None, end_i=None):
+    def get_seq(self, ac: str, start_i: int | None = None, end_i: int | None = None) -> str:
         pass
 
     @abc.abstractmethod
@@ -234,39 +225,39 @@ class _V4Bridge(Interface):
     See :meth:`Interface.from_v4`.
     """
 
-    def __init__(self, provider):
+    def __init__(self, provider: Any) -> None:
         # Interface.__init__ is deliberately not called: the wrapped
         # provider already caches its methods and has checked its schema
         # version, and the bridge is a thin translation layer over it.
         self._provider = provider
 
-    def __getattr__(self, name):
+    def __getattr__(self, name: str) -> Any:
         # attributes the interface does not define (url, seqfetcher, mode,
         # ...) are the wrapped provider's
         return getattr(self._provider, name)
 
     @property
-    def required_version(self):
+    def required_version(self) -> str:  # type: ignore[override]  # Delegate the v4 class attribute.
         return self._provider.required_version
 
     # -- unchanged contract: delegated as-is -------------------------------
 
-    def data_version(self):
+    def data_version(self) -> str | None:
         return self._provider.data_version()
 
-    def schema_version(self):
+    def schema_version(self) -> str:
         return self._provider.schema_version()
 
-    def get_acs_for_protein_seq(self, seq):
+    def get_acs_for_protein_seq(self, seq: str) -> list[str]:
         return self._provider.get_acs_for_protein_seq(seq)
 
-    def get_assembly_map(self, assembly_name):
+    def get_assembly_map(self, assembly_name: str) -> dict[str, str]:
         return self._provider.get_assembly_map(assembly_name)
 
-    def get_pro_ac_for_tx_ac(self, tx_ac):
+    def get_pro_ac_for_tx_ac(self, tx_ac: str) -> str | None:
         return self._provider.get_pro_ac_for_tx_ac(tx_ac)
 
-    def get_seq(self, ac, start_i=None, end_i=None):
+    def get_seq(self, ac: str, start_i: int | None = None, end_i: int | None = None) -> str:
         return self._provider.get_seq(ac, start_i, end_i)
 
     # -- changed contract: dict results become models ------------------------

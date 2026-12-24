@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import re
 
 from hgvs.enums import ValidationLevel
@@ -27,7 +29,7 @@ invalid_pairs = {
 }
 
 
-def validate_type_ac_pair(var_type, ac):
+def validate_type_ac_pair(var_type: str, ac: str) -> tuple[ValidationLevel, str]:
     """validate that accession is correct for variant type AND that
     accession is fully specified.
 

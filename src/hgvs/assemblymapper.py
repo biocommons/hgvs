@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 import logging
+from typing import TYPE_CHECKING, Any, Literal
 
 from bioutils.sequences import TranslationTable
 
@@ -10,8 +13,13 @@ from hgvs.exceptions import (
     HGVSInvalidVariantError,
     HGVSUnsupportedOperationError,
 )
-from hgvs.utils.position import get_start_end
+from hgvs.utils.position import _nucleotide_positions
 from hgvs.variantmapper import VariantMapper
+
+if TYPE_CHECKING:
+    from hgvs.alignmentmapper import AlignmentMapper
+    from hgvs.dataproviders.interface import Interface
+    from hgvs.sequencevariant import SequenceVariant
 
 _logger = logging.getLogger(__name__)
 
@@ -49,16 +57,16 @@ class AssemblyMapper(VariantMapper):
 
     def __init__(
         self,
-        hdp,
-        assembly_name=hgvs.global_config.mapping.assembly,
-        alt_aln_method=hgvs.global_config.mapping.alt_aln_method,
-        normalize=hgvs.global_config.mapping.normalize,
-        prevalidation_level=hgvs.global_config.mapping.prevalidation_level,
-        in_par_assume=hgvs.global_config.mapping.in_par_assume,
-        replace_reference=hgvs.global_config.mapping.replace_reference,
-        add_gene_symbol=hgvs.global_config.mapping.add_gene_symbol,
-        **kwargs,
-    ):
+        hdp: Interface,
+        assembly_name: str = hgvs.global_config.mapping.assembly,
+        alt_aln_method: str = hgvs.global_config.mapping.alt_aln_method,
+        normalize: bool = hgvs.global_config.mapping.normalize,
+        prevalidation_level: str | None = hgvs.global_config.mapping.prevalidation_level,
+        in_par_assume: str | None = hgvs.global_config.mapping.in_par_assume,
+        replace_reference: bool = hgvs.global_config.mapping.replace_reference,
+        add_gene_symbol: bool = hgvs.global_config.mapping.add_gene_symbol,
+        **kwargs: Any,
+    ) -> None:
         """
         :param object hdp: instance of hgvs.dataprovider subclass
         :param bool replace_reference: replace reference (entails additional network access)
@@ -102,7 +110,7 @@ class AssemblyMapper(VariantMapper):
         }
         self._assembly_accessions = set(self._assembly_map.keys())
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return (
             f"{self.__module__}.{type(self).__name__}(alt_aln_method={self.alt_aln_method}, "
             f"assembly_name={self.assembly_name}, normalize={self.normalize}, "
@@ -110,34 +118,74 @@ class AssemblyMapper(VariantMapper):
             f"replace_reference={self.replace_reference})"
         )
 
-    def g_to_c(self, var_g, tx_ac):
+    # Assembly-specific methods supply the alignment arguments accepted by VariantMapper.
+    def g_to_c(self, var_g: SequenceVariant, tx_ac: str) -> SequenceVariant:  # type: ignore[override]
         var_out = super().g_to_c(var_g, tx_ac, alt_aln_method=self.alt_aln_method)
         return self._maybe_normalize(var_out)
 
-    def g_to_n(self, var_g, tx_ac):
+    def g_to_n(self, var_g: SequenceVariant, tx_ac: str) -> SequenceVariant:  # type: ignore[override]
         var_out = super().g_to_n(var_g, tx_ac, alt_aln_method=self.alt_aln_method)
         return self._maybe_normalize(var_out)
 
-    def g_to_t(self, var_g, tx_ac):
+    def g_to_t(self, var_g: SequenceVariant, tx_ac: str) -> SequenceVariant:  # type: ignore[override]
         var_out = super().g_to_t(var_g, tx_ac, alt_aln_method=self.alt_aln_method)
         return self._maybe_normalize(var_out)
 
-    def c_to_g(self, var_c):
-        alt_ac = self._alt_ac_for_tx_ac(var_c.ac)
-        var_out = super().c_to_g(var_c, alt_ac, alt_aln_method=self.alt_aln_method)
+    def c_to_g(
+        self, var_c: SequenceVariant, alt_ac: str | None = None, alt_aln_method: str | None = None
+    ) -> SequenceVariant:
+        """Map a transcript variant to genomic coordinates.
+
+        :param var_c: The transcript variant.
+        :param alt_ac: Genomic accession, inferred from the assembly when omitted.
+        :param alt_aln_method: Alignment method, defaulting to the mapper configuration.
+        :return: The genomic variant, normalized if requested.
+        """
+        if alt_ac is None:
+            alt_ac = self._alt_ac_for_tx_ac(var_c.require_ac())
+        if alt_aln_method is None:
+            alt_aln_method = self.alt_aln_method
+
+        var_out = super().c_to_g(var_c, alt_ac, alt_aln_method=alt_aln_method)
         return self._maybe_normalize(var_out)
 
-    def n_to_g(self, var_n):
-        alt_ac = self._alt_ac_for_tx_ac(var_n.ac)
-        var_out = super().n_to_g(var_n, alt_ac, alt_aln_method=self.alt_aln_method)
+    def n_to_g(
+        self, var_n: SequenceVariant, alt_ac: str | None = None, alt_aln_method: str | None = None
+    ) -> SequenceVariant:
+        """Map a transcript variant to genomic coordinates.
+
+        :param var_n: The transcript variant.
+        :param alt_ac: Genomic accession, inferred from the assembly when omitted.
+        :param alt_aln_method: Alignment method, defaulting to the mapper configuration.
+        :return: The genomic variant, normalized if requested.
+        """
+        if alt_ac is None:
+            alt_ac = self._alt_ac_for_tx_ac(var_n.require_ac())
+        if alt_aln_method is None:
+            alt_aln_method = self.alt_aln_method
+
+        var_out = super().n_to_g(var_n, alt_ac, alt_aln_method=alt_aln_method)
         return self._maybe_normalize(var_out)
 
-    def t_to_g(self, var_t):
-        alt_ac = self._alt_ac_for_tx_ac(var_t.ac)
-        var_out = super().t_to_g(var_t, alt_ac, alt_aln_method=self.alt_aln_method)
+    def t_to_g(
+        self, var_t: SequenceVariant, alt_ac: str | None = None, alt_aln_method: str | None = None
+    ) -> SequenceVariant:
+        """Map a transcript variant to genomic coordinates.
+
+        :param var_t: The transcript variant.
+        :param alt_ac: Genomic accession, inferred from the assembly when omitted.
+        :param alt_aln_method: Alignment method, defaulting to the mapper configuration.
+        :return: The genomic variant, normalized if requested.
+        """
+        if alt_ac is None:
+            alt_ac = self._alt_ac_for_tx_ac(var_t.require_ac())
+        if alt_aln_method is None:
+            alt_aln_method = self.alt_aln_method
+
+        var_out = super().t_to_g(var_t, alt_ac, alt_aln_method=alt_aln_method)
         return self._maybe_normalize(var_out)
 
-    def t_to_p(self, var_t):
+    def t_to_p(self, var_t: SequenceVariant) -> SequenceVariant | Literal["non-coding"]:
         """Return a protein variant, or "non-coding" for non-coding variant types
 
         CAUTION: Unlike other x_to_y methods that always return
@@ -156,18 +204,22 @@ class AssemblyMapper(VariantMapper):
             "Expected a coding (c.) or non-coding (n.) variant; got " + str(var_t)
         )
 
-    def c_to_n(self, var_c):
-        alt_ac = self._alt_ac_for_tx_ac(var_c.ac)
+    def c_to_n(self, var_c: SequenceVariant) -> SequenceVariant:  # type: ignore[override]
+        alt_ac = self._alt_ac_for_tx_ac(var_c.require_ac())
         var_out = super().c_to_n(var_c, alt_ac=alt_ac, alt_aln_method=self.alt_aln_method)
         return self._maybe_normalize(var_out)
 
-    def n_to_c(self, var_n):
-        alt_ac = self._alt_ac_for_tx_ac(var_n.ac)
+    def n_to_c(self, var_n: SequenceVariant) -> SequenceVariant:  # type: ignore[override]
+        alt_ac = self._alt_ac_for_tx_ac(var_n.require_ac())
         var_out = super().n_to_c(var_n, alt_ac=alt_ac, alt_aln_method=self.alt_aln_method)
         return self._maybe_normalize(var_out)
 
-    def c_to_p(self, var_c, translation_table=TranslationTable.standard):
-        alt_ac = self._alt_ac_for_tx_ac(var_c.ac)
+    def c_to_p(  # type: ignore[override]
+        self,
+        var_c: SequenceVariant,
+        translation_table: TranslationTable = TranslationTable.standard,
+    ) -> SequenceVariant:
+        alt_ac = self._alt_ac_for_tx_ac(var_c.require_ac())
         var_out = super().c_to_p(
             var_c,
             alt_ac=alt_ac,
@@ -176,19 +228,19 @@ class AssemblyMapper(VariantMapper):
         )
         return self._maybe_normalize(var_out)
 
-    def relevant_transcripts(self, var_g):
+    def relevant_transcripts(self, var_g: SequenceVariant) -> list[str]:
         """return list of transcripts accessions (strings) for given variant,
         selected by genomic overlap"""
-        s, e = get_start_end(var_g)
+        s, e = _nucleotide_positions(var_g)
         tx = self.hdp.get_tx_for_region(
-            var_g.ac,
+            var_g.require_ac(),
             self.alt_aln_method,
             s.base,
             e.base,
         )
         return [e.tx_ac for e in tx]
 
-    def _alt_ac_for_tx_ac(self, tx_ac):
+    def _alt_ac_for_tx_ac(self, tx_ac: str) -> str:
         """return chromosomal accession for given transcript accession (and
         the_assembly and aln_method setting used to instantiate this
         AssemblyMapper)
@@ -234,7 +286,10 @@ class AssemblyMapper(VariantMapper):
         assert len(alt_acs) == 1, "Should have exactly one alignment at this point"
         return alt_acs[0]
 
-    def _fetch_AlignmentMapper(self, tx_ac, alt_ac=None, alt_aln_method=None):
+    # This convenience method delegates to the cached base method without exposing its controls.
+    def _fetch_AlignmentMapper(  # type: ignore[override]
+        self, tx_ac: str, alt_ac: str | None = None, alt_aln_method: str | None = None
+    ) -> AlignmentMapper:
         """convenience version of VariantMapper._fetch_AlignmentMapper that
         derives alt_ac from transcript, assembly, and alt_aln_method
         used to instantiate the AssemblyMapper instance
@@ -247,13 +302,14 @@ class AssemblyMapper(VariantMapper):
             alt_aln_method = self.alt_aln_method
         return super()._fetch_AlignmentMapper(tx_ac, alt_ac, alt_aln_method)
 
-    def _maybe_normalize(self, var):
+    def _maybe_normalize(self, var: SequenceVariant) -> SequenceVariant:
         """normalize variant if requested, and ignore HGVSUnsupportedOperationError
         This is better than checking whether the variant is intronic because
         future UTAs will support LRG, which will enable checking intronic variants.
         """
         if self.normalize:
             try:
+                assert self._norm is not None
                 return self._norm.normalize(var)
             except HGVSUnsupportedOperationError as e:
                 _logger.info("%s; returning unnormalized variant", e)

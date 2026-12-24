@@ -14,8 +14,12 @@ Classes:
   * :class:`Interval` -- an interval of Positions
 """
 
+from __future__ import annotations
+
 import copy
+from collections.abc import Mapping
 from functools import total_ordering
+from typing import Any, Self
 
 import attr
 from bioutils.sequences import aa1_to_aa3
@@ -29,51 +33,51 @@ from hgvs.exceptions import HGVSInvalidIntervalError, HGVSUnsupportedOperationEr
 @total_ordering
 class SimplePosition:
     base = attr.ib(default=None)
-    uncertain = attr.ib(default=False)
+    uncertain: bool = attr.ib(default=False)
 
-    def __str__(self):
+    def __str__(self) -> str:
         self.validate()
         s = "?" if self.base is None else str(self.base)
         return "(" + s + ")" if self.uncertain else s
 
-    def format(self, conf):
+    def format(self, conf: Mapping[str, Any] | None) -> str:
         return str(self)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return "{}({})".format(
             self.__class__.__name__,
             ", ".join((a.name + "=" + str(getattr(self, a.name))) for a in self.__attrs_attrs__),
         )
 
     @property
-    def is_uncertain(self):
+    def is_uncertain(self) -> bool:
         """return True if the position is marked uncertain or undefined"""
         return self.uncertain or self.base is None
 
-    def _set_uncertain(self):
+    def _set_uncertain(self) -> Self:
         "mark this location as uncertain and return reference to self; this is called during parsing (see hgvs.ometa)"
         self.uncertain = True
         return self
 
-    def validate(self):
+    def validate(self) -> tuple[ValidationLevel, str | None]:
         if self.base is not None and self.base < 1:
             return (ValidationLevel.ERROR, "Position base must be >= 1")
         return (ValidationLevel.VALID, None)
 
-    def __sub__(lhs, rhs):
+    def __sub__(lhs, rhs: Self) -> int:
         if type(lhs) is not type(rhs):
             msg = "Cannot substract coordinates of different representations"
             raise TypeError(msg)
         return lhs.base - rhs.base
 
-    def __eq__(lhs, rhs):
+    def __eq__(lhs, rhs: object) -> bool:
         if type(lhs) is not type(rhs):
             msg = "Cannot compare coordinates of different representations"
             raise TypeError(msg)
 
         return lhs.base == rhs.base and lhs.uncertain == rhs.uncertain
 
-    def __lt__(lhs, rhs):
+    def __lt__(lhs, rhs: Self) -> bool:
         if type(lhs) is not type(rhs):
             msg = "Cannot compare coordinates of different representations"
             raise TypeError(msg)
@@ -134,10 +138,10 @@ class BaseOffsetPosition:
 
     base = attr.ib(default=None)
     offset = attr.ib(default=0)
-    datum = attr.ib(default=Datum.SEQ_START)
-    uncertain = attr.ib(default=False)
+    datum: Datum = attr.ib(default=Datum.SEQ_START)
+    uncertain: bool = attr.ib(default=False)
 
-    def validate(self):
+    def validate(self) -> tuple[ValidationLevel, str | None]:
         if self.base is not None and self.base == 0:
             return (ValidationLevel.ERROR, "BaseOffsetPosition base may not be 0")
         if (
@@ -167,35 +171,35 @@ class BaseOffsetPosition:
         pos = base_str + offset_str
         return pos
 
-    def __str__(self):
+    def __str__(self) -> str:
         pos = self._format_pos()
         return "(" + pos + ")" if self.uncertain else pos
 
-    def format(self, conf):
+    def format(self, conf: Mapping[str, Any] | None) -> str:
         return str(self)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return "{}({})".format(
             self.__class__.__name__,
             ", ".join((a.name + "=" + str(getattr(self, a.name))) for a in self.__attrs_attrs__),
         )
 
-    def _set_uncertain(self):
+    def _set_uncertain(self) -> Self:
         "mark this location as uncertain and return reference to self; this is called during parsing (see hgvs.ometa)"
         self.uncertain = True
         return self
 
     @property
-    def is_uncertain(self):
+    def is_uncertain(self) -> bool:
         """return True if the position is marked uncertain or undefined"""
         return self.uncertain or self.base is None or self.offset is None
 
     @property
-    def is_intronic(self):
+    def is_intronic(self) -> bool:
         """returns True if the variant is intronic (if the offset is None or non-zero)"""
         return self.offset is None or self.offset != 0
 
-    def __sub__(lhs, rhs):
+    def __sub__(lhs, rhs: Self) -> int:
         if type(lhs) is not type(rhs):
             msg = "Cannot substract coordinates of different representations"
             raise TypeError(msg)
@@ -210,7 +214,7 @@ class BaseOffsetPosition:
         straddles_zero = 1 if (lhs.base > 0 and rhs.base < 0) else 0
         return lhs.base - rhs.base - straddles_zero
 
-    def __eq__(lhs, rhs):
+    def __eq__(lhs, rhs: object) -> bool:
         if type(lhs) is not type(rhs):
             msg = "Cannot compare coordinates of different representations"
             raise TypeError(msg)
@@ -222,7 +226,7 @@ class BaseOffsetPosition:
             and lhs.uncertain == rhs.uncertain
         )
 
-    def __lt__(lhs, rhs):
+    def __lt__(lhs, rhs: Self) -> bool:
         if type(lhs) is not type(rhs):
             msg = "Cannot compare coordinates of different representations"
             raise TypeError(msg)
@@ -254,16 +258,16 @@ class BaseOffsetPosition:
 class AAPosition:
     base = attr.ib(default=None)
     aa = attr.ib(default=None)
-    uncertain = attr.ib(default=False)
+    uncertain: bool = attr.ib(default=False)
 
-    def validate(self):
+    def validate(self) -> tuple[ValidationLevel, str | None]:
         if self.base is not None and self.base != "" and self.base < 1:
             return (ValidationLevel.ERROR, "AAPosition location must be >=1")
         if self.aa is not None and len(self.aa) > 1:
             return (ValidationLevel.ERROR, "More than 1 AA associated with position")
         return (ValidationLevel.VALID, None)
 
-    def format(self, conf=None):
+    def format(self, conf: Mapping[str, Any] | None = None) -> str:
         self.validate()
 
         p_3_letter = hgvs.global_config.formatting.p_3_letter
@@ -285,34 +289,34 @@ class AAPosition:
 
     __str__ = format
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return "{}({})".format(
             self.__class__.__name__,
             ", ".join((a.name + "=" + str(getattr(self, a.name))) for a in self.__attrs_attrs__),
         )
 
     @property
-    def pos(self):
+    def pos(self) -> int | None:
         """return base, for backward compatibility"""
         return self.base
 
-    def _set_uncertain(self):
+    def _set_uncertain(self) -> Self:
         "mark this location as uncertain and return reference to self; this is called during parsing (see hgvs.ometa)"
         self.uncertain = True
         return self
 
     @property
-    def is_uncertain(self):
+    def is_uncertain(self) -> bool:
         """return True if the position is marked uncertain or undefined"""
         return self.uncertain or self.base is None or self.aa is None
 
-    def __sub__(lhs, rhs):
+    def __sub__(lhs, rhs: Self) -> int:
         if type(lhs) is not type(rhs):
             msg = "Cannot substract coordinates of different representations"
             raise TypeError(msg)
         return lhs.base - rhs.base
 
-    def __eq__(lhs, rhs):
+    def __eq__(lhs, rhs: object) -> bool:
         if type(lhs) is not type(rhs):
             msg = "Cannot compare coordinates of different representations"
             raise TypeError(msg)
@@ -321,7 +325,7 @@ class AAPosition:
             raise HGVSUnsupportedOperationError(msg)
         return lhs.base == rhs.base and lhs.aa == rhs.aa
 
-    def __lt__(lhs, rhs):
+    def __lt__(lhs, rhs: Self) -> bool:
         if type(lhs) is not type(rhs):
             msg = "Cannot compare coordinates of different representations"
             raise TypeError(msg)
@@ -330,7 +334,7 @@ class AAPosition:
             raise HGVSUnsupportedOperationError(msg)
         return lhs.base < rhs.base
 
-    def __gt__(lhs, rhs):
+    def __gt__(lhs, rhs: Self) -> bool:
         if type(lhs) is not type(rhs):
             msg = "Cannot compare coordinates of different representations"
             raise TypeError(msg)
@@ -339,7 +343,7 @@ class AAPosition:
             raise HGVSUnsupportedOperationError(msg)
         return lhs.base > rhs.base
 
-    def __le__(lhs, rhs):
+    def __le__(lhs, rhs: Self) -> bool:
         if type(lhs) is not type(rhs):
             msg = "Cannot compare coordinates of different representations"
             raise TypeError(msg)
@@ -348,7 +352,7 @@ class AAPosition:
             raise HGVSUnsupportedOperationError(msg)
         return lhs.base <= rhs.base
 
-    def __ge__(lhs, rhs):
+    def __ge__(lhs, rhs: Self) -> bool:
         if type(lhs) is not type(rhs):
             msg = "Cannot compare coordinates of different representations"
             raise TypeError(msg)
@@ -362,13 +366,13 @@ class AAPosition:
 class Interval:
     start = attr.ib(default=None)  # Interval or SimplePosition or BaseOffsetPosition
     end = attr.ib(default=None)  # Interval or SimplePosition or BaseOffsetPosition
-    uncertain = attr.ib(default=False)
+    uncertain: bool = attr.ib(default=False)
 
-    def __attrs_post_init__(self):
+    def __attrs_post_init__(self) -> None:
         if self.end is None:
             self.end = copy.deepcopy(self.start)
 
-    def validate(self):
+    def validate(self) -> tuple[ValidationLevel, str | None]:
         if self.start:
             (res, msg) = self.start.validate()
             if res != ValidationLevel.VALID:
@@ -423,7 +427,7 @@ class Interval:
                 "base start position must be <= end position",
             )
 
-    def format(self, conf=None):
+    def format(self, conf: Mapping[str, Any] | None = None) -> str:
         if self.start is None:
             return ""
         if (self.end is None or self.start == self.end) and not self.uncertain:
@@ -435,22 +439,22 @@ class Interval:
 
     __str__ = format
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return "{}({})".format(
             self.__class__.__name__,
             ", ".join((a.name + "=" + str(getattr(self, a.name))) for a in self.__attrs_attrs__),
         )
 
-    def _set_uncertain(self):
+    def _set_uncertain(self) -> Self:
         "mark this interval as uncertain and return reference to self; this is called during parsing (see hgvs.ometa)"
         self.uncertain = True
         return self
 
-    def _length(self):
+    def _length(self) -> int:
         return 1 if self.end is None else self.end - self.start + 1
 
     @property
-    def is_uncertain(self):
+    def is_uncertain(self) -> bool:
         """return True if the position is marked uncertain or undefined"""
         return self.uncertain or self.start.is_uncertain or self.end.is_uncertain
 
@@ -467,7 +471,7 @@ class BaseOffsetInterval(Interval):
     by wrapping a sub-range in parentheses during parsing.
     """
 
-    def format(self, conf=None):
+    def format(self, conf: Mapping[str, Any] | None = None) -> str:
         if self.start is None:
             return ""
 
@@ -499,12 +503,12 @@ class BaseOffsetInterval(Interval):
     __str__ = format
 
     @staticmethod
-    def _datum_of(pos):
+    def _datum_of(pos: BaseOffsetPosition | Interval) -> Datum:
         "return the datum of a position, or of the start of a nested interval"
         return pos.start.datum if isinstance(pos, Interval) else pos.datum
 
     @staticmethod
-    def _set_datum(pos, datum):
+    def _set_datum(pos: BaseOffsetPosition | Interval, datum: Datum) -> None:
         "set the datum of a BaseOffsetPosition, or of both ends of a nested BaseOffsetInterval"
         if isinstance(pos, Interval):
             pos.start.datum = datum
@@ -512,7 +516,7 @@ class BaseOffsetInterval(Interval):
         else:
             pos.datum = datum
 
-    def __attrs_post_init__(self):
+    def __attrs_post_init__(self) -> None:
         # chain to super() for handling of end = None
         super().__attrs_post_init__()
 
@@ -523,7 +527,7 @@ class BaseOffsetInterval(Interval):
             self._set_datum(self.end, Datum.CDS_END)
         self.check_datum()
 
-    def check_datum(self):
+    def check_datum(self) -> None:
         # check for valid combinations of start and end datums
         if (self._datum_of(self.start), self._datum_of(self.end)) not in [
             (Datum.SEQ_START, Datum.SEQ_START),

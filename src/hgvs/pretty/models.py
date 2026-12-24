@@ -19,11 +19,11 @@ class VariantCoords:
 
 @dataclass(eq=True, frozen=True, order=True)
 class ProteinData:
-    c_pos: int = None
-    aa: str = None  # one letter AA code
-    tlc: str = None  # three letter AA code
-    aa_char: str = None  # the character from the tlc that maps to the c_pos
-    var_p: SequenceVariant = None
+    c_pos: int | None = None
+    aa: str | None = None  # one letter AA code
+    tlc: str | None = None  # three letter AA code
+    aa_char: str | None = None  # the character from the tlc that maps to the c_pos
+    var_p: SequenceVariant | None = None
     is_init_met: bool = False
     is_stop_codon: bool = False
     aa_pos: int = -1
@@ -33,26 +33,26 @@ class ProteinData:
         return "c_pos\ttlc\taa_char\tc_pos\taa_pos"
 
     def __repr__(self) -> str:
-        return f"{self.c_pos}\t{self.tlc}\t{self.aa_char}\t{self.c_pos % 3}\t{self.aa_pos}"
+        return f"{self.c_pos}\t{self.tlc}\t{self.aa_char}\t{self.c_pos % 3 if self.c_pos is not None else None}\t{self.aa_pos}"
 
 
 @dataclass(eq=True, frozen=False, order=True)
 class PositionDetail:
-    chromosome_pos: int = None
-    alignment_pos: int = None
-    mapped_pos: int = None
-    mapped_pos_offset: int = None
-    cigar_ref: str = None
-    n_pos: int = None
-    c_pos: int = None
-    c_offset: int = None
-    ref: str = None
-    tx: str = None
-    n_interval: Interval = None
-    c_interval: Interval = None
-    protein_data: ProteinData = None
-    exon_nr: int = None
-    variant_feature: str = None
+    chromosome_pos: int | None = None
+    alignment_pos: int | None = None
+    mapped_pos: int | None = None
+    mapped_pos_offset: int | None = None
+    cigar_ref: str | None = None
+    n_pos: int | None = None
+    c_pos: int | None = None
+    c_offset: int | None = None
+    ref: str | None = None
+    tx: str | None = None
+    n_interval: Interval | None = None
+    c_interval: Interval | None = None
+    protein_data: ProteinData | None = None
+    exon_nr: int | None = None
+    variant_feature: str | None = None
 
     @classmethod
     def get_header(cls) -> str:
@@ -101,12 +101,12 @@ class VariantData:
     fully_justified: VariantCoords
     display_seq: str
     tx_seq: str
-    alignmentmapper: AlignmentMapper
+    alignmentmapper: AlignmentMapper | None
     var_g: SequenceVariant
     strand: int
-    var_c_or_n: SequenceVariant = None
-    var_p: SequenceVariant = None
-    position_details: list[PositionDetail] = None
+    var_c_or_n: SequenceVariant | None = None
+    var_p: SequenceVariant | None = None
+    position_details: list[PositionDetail] | None = None
     all: bool = False
     is_rna: bool = False
 

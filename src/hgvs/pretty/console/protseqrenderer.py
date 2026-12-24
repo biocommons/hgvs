@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import math
 
 from hgvs.pretty.console.constants import COLOR_MAP, ENDC
@@ -18,7 +20,7 @@ class ProtSeqRenderer(BasicRenderer):
         The sequence is constructed based on the position details and various attributes of the VariantData object.
     """
 
-    def legend(self):
+    def legend(self) -> str:
         if self.orientation > 0 or (self.orientation < 0 and self.config.reverse_display):
             arrow = "->"
         else:
@@ -31,7 +33,7 @@ class ProtSeqRenderer(BasicRenderer):
             return ""
 
         var_str = ""
-        for pdata in data.position_details:
+        for pdata in data.position_details or ():
             if not pdata.mapped_pos:
                 var_str += " "
                 continue
@@ -62,7 +64,7 @@ class ProtSeqRenderer(BasicRenderer):
                 var_str += " "
                 continue
 
-            aa_char = protein_data.aa_char
+            aa_char = protein_data.aa_char or " "
 
             # color init met and stop codon if using color:
             if protein_data.is_init_met:
@@ -76,7 +78,7 @@ class ProtSeqRenderer(BasicRenderer):
                 var_str += aa_char
                 continue
 
-            if not protein_data.var_p.posedit:
+            if not protein_data.var_p or not protein_data.var_p.posedit:
                 var_str += " "
                 continue
 
@@ -84,7 +86,7 @@ class ProtSeqRenderer(BasicRenderer):
                 c_pos = pdata.c_pos
                 if not c_pos:
                     c_pos = pdata.n_pos
-                bg_col = math.ceil((c_pos) / 3) % 2
+                bg_col = math.ceil((c_pos or 0) / 3) % 2
                 if bg_col:
                     var_str += COLOR_MAP["codon1"] + aa_char + ENDC
                 else:

@@ -1,9 +1,11 @@
+from __future__ import annotations
+
 from hgvs.pretty.console.renderer import BasicRenderer
 from hgvs.pretty.models import VariantData
 
 
 class ChrRuler(BasicRenderer):
-    def legend(self):
+    def legend(self) -> str:
         """returns the legend for this category of display"""
         return "chrom pos : "
 
@@ -15,7 +17,7 @@ class ChrRuler(BasicRenderer):
 
         ruler = ""
 
-        for pd in data.position_details:
+        for pd in data.position_details or ():
             p = pd.chromosome_pos
             if not p:
                 ruler += "_"

@@ -1,7 +1,14 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from hgvs.pretty.console.constants import COLOR_MAP, ENDC
 from hgvs.pretty.console.renderer import BasicRenderer
 from hgvs.pretty.models import VariantCoords, VariantData
 from hgvs.sequencevariant import SequenceVariant
+
+if TYPE_CHECKING:
+    from hgvs.pretty.models import PrettyConfig
 
 
 class RegionImpacted(BasicRenderer):
@@ -22,7 +29,9 @@ class RegionImpacted(BasicRenderer):
         Returns a string representing the shuffled variant display based on the provided data.
     """
 
-    def __init__(self, config, orientation: int, var_g: SequenceVariant, vc: VariantCoords) -> None:
+    def __init__(
+        self, config: PrettyConfig, orientation: int, var_g: SequenceVariant, vc: VariantCoords
+    ) -> None:
         super().__init__(config, orientation)
 
         self.var_g = var_g
@@ -78,7 +87,7 @@ class RegionImpacted(BasicRenderer):
         if self.orientation < 0 and self.config.reverse_display:
             reverse_display = True
 
-        for pdata in data.position_details:
+        for pdata in data.position_details or ():
             p = pdata.chromosome_pos
             if not p:
                 if in_range:

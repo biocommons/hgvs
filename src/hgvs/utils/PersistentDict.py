@@ -1,5 +1,9 @@
+from __future__ import annotations
+
 import pickle
+from os import PathLike
 from pathlib import Path
+from typing import Any, Self
 
 protocol = 4
 
@@ -7,7 +11,9 @@ protocol = 4
 class PersistentDict(dict):
     """Persistent dictionary"""
 
-    def __init__(self, filename, flag="c", *args, **kwds):
+    def __init__(
+        self, filename: str | PathLike[str], flag: str = "c", *args: Any, **kwds: Any
+    ) -> None:
         self.filename = filename
         self.flag = flag  # r=readonly, c=create,write,read
         try:
@@ -15,22 +21,23 @@ class PersistentDict(dict):
                 self.update(pickle.load(f))
         except OSError as err:
             if self.flag == "r":
-                raise OSError("Cannot open file " + self.filename) from err
+                msg = f"Cannot open file {self.filename}"
+                raise OSError(msg) from err
         dict.__init__(self, *args, **kwds)
 
-    def sync(self):
+    def sync(self) -> None:
         if self.flag == "r":
             return
         with Path(self.filename).open("wb") as f:
             pickle.dump(dict(self), f, protocol)
 
-    def close(self):
+    def close(self) -> None:
         self.sync()
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *exc_info):
+    def __exit__(self, *exc_info: object) -> None:
         self.close()
 
 

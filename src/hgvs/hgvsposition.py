@@ -1,5 +1,7 @@
 """Represent partial HGVS tags that refer to a position without alleles"""
 
+from __future__ import annotations
+
 import attr
 
 
@@ -20,11 +22,11 @@ class HGVSPosition:
     pos = attr.ib()
     gene = attr.ib(default=None)
 
-    def __str__(self):
+    def __str__(self) -> str:
         g = "" if not self.gene else "(" + self.gene + ")"
         return f"{self.ac}{g}:{self.type}.{self.pos}"
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return "{}({})".format(
             self.__class__.__name__,
             ", ".join((a.name + "=" + str(getattr(self, a.name))) for a in self.__attrs_attrs__),

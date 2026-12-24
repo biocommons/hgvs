@@ -1,6 +1,8 @@
 """start IPython shell with hgvs initialized. Intended to be used for
 experimenting, debugging, and generating bug reports."""
 
+from __future__ import annotations
+
 import logging
 import os
 
@@ -39,7 +41,7 @@ and use these variables/variable names whenever possible.
 """
 
 
-def shell():
+def shell() -> None:
     logging.basicConfig(level=os.environ.get("HGVS_LOGGING_LEVEL", logging.WARNING))
 
     from hgvs.easy import (

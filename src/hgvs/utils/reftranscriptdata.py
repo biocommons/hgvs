@@ -1,8 +1,14 @@
+from __future__ import annotations
+
 import logging
+from typing import TYPE_CHECKING
 
 from bioutils.sequences import TranslationTable, translate_cds
 
 from hgvs.exceptions import HGVSDataNotAvailableError
+
+if TYPE_CHECKING:
+    from hgvs.dataproviders.interface import Interface
 
 # Constants for mitochondrial transcript handling
 _REMAINDER_TWO = 2
@@ -11,7 +17,13 @@ _logger = logging.getLogger(__name__)
 
 
 class RefTranscriptData:
-    def __init__(self, hdp, tx_ac, pro_ac, translation_table=TranslationTable.standard):
+    def __init__(
+        self,
+        hdp: Interface,
+        tx_ac: str,
+        pro_ac: str | None,
+        translation_table: TranslationTable = TranslationTable.standard,
+    ) -> None:
         """helper for generating RefTranscriptData from for c_to_p"""
         tx_info = hdp.get_tx_identity_info(tx_ac)
         tx_seq = hdp.get_seq(tx_ac)
@@ -21,6 +33,9 @@ class RefTranscriptData:
             raise HGVSDataNotAvailableError(msg)
 
         # use 1-based hgvs coords
+        if tx_info.cds_start_i is None or tx_info.cds_end_i is None:
+            msg = "Transcript lacks coding sequence boundaries"
+            raise HGVSDataNotAvailableError(msg)
         cds_start = tx_info.cds_start_i + 1
         cds_stop = tx_info.cds_end_i
 
@@ -81,7 +96,7 @@ class RefTranscriptData:
         self.exon_end_positions = exon_end_positions
 
     @staticmethod
-    def _poly_a_completion(cds_seq):
+    def _poly_a_completion(cds_seq: str) -> str | None:
         """Return the poly(A) bases that complete a partial stop codon at the end of
         cds_seq ("AA" for a trailing T, "A" for a trailing TA), or None if the CDS
         is already a whole number of codons or cannot be completed to a stop."""

@@ -10,47 +10,94 @@ Added persistence capability
 
 """
 
-from collections import namedtuple
+from __future__ import annotations
+
+from collections.abc import Callable, Hashable, MutableMapping
 from functools import update_wrapper
 from threading import RLock
+from typing import Any, Concatenate, NamedTuple, ParamSpec, Protocol, TypeVar, cast, overload
+
+from hgvs.utils.PersistentDict import PersistentDict
 
 from ..exceptions import HGVSDataNotAvailableError, HGVSVerifyFailedError
 
-_CacheInfo = namedtuple("CacheInfo", ["hits", "misses", "maxsize", "currsize"])
+P = ParamSpec("P")
+R = TypeVar("R")
+
+
+class CacheInfo(NamedTuple):
+    """Cache statistics and the configured size limit."""
+
+    hits: int
+    misses: int
+    maxsize: int | None
+    currsize: int
+
+
+R_co = TypeVar("R_co", covariant=True)
+T = TypeVar("T")
+Q = ParamSpec("Q")
+
+
+class CachedCallable(Protocol[P, R_co]):
+    """A cached function with the signature and controls of its wrapper."""
+
+    @property
+    def __wrapped__(self) -> Callable[P, R_co]:
+        """Return the original function."""
+
+    def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R_co:
+        """Call the function or return a cached result."""
+
+    def cache_info(self) -> CacheInfo:
+        """Return hit counts, miss counts, capacity, and current size."""
+
+    def cache_clear(self) -> None:
+        """Clear the cached results and reset hit and miss counts."""
+
+    @overload
+    def __get__(self, instance: None, owner: type) -> CachedCallable[P, R_co]:
+        """Access the wrapper through the class."""
+
+    @overload
+    def __get__(
+        self: CachedCallable[Concatenate[T, Q], R_co], instance: T, owner: type
+    ) -> CachedCallable[Q, R_co]:
+        """Bind the first argument to an instance."""
 
 
 class _HashedSeq(list):
     __slots__ = ["hashvalue"]
 
-    def __init__(self, tup, hash=hash):
+    def __init__(self, tup: tuple[object, ...], hash: Callable[[object], int] = hash) -> None:
         self[:] = tup
         self.hashvalue = hash(tup)
 
-    def __hash__(self):
+    def __hash__(self) -> int:  # type: ignore[override]  # List keys cache their tuple hash.
         return self.hashvalue
 
-    def __getstate__(self):
+    def __getstate__(self) -> bool:
         return True  # needs to be truthy for __setstate__ to be called
 
-    def __setstate__(self, _):
+    def __setstate__(self, _: object) -> None:
         self.hashvalue = hash(tuple(self))
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"_HashedSeq({tuple(self)!r})"
 
 
 def _make_key(
-    func,
-    args,
-    kwds,
-    typed,
-    kwd_mark=(object(),),
-    fasttypes={int, str, frozenset, type(None)},
-    sorted=sorted,
-    tuple=tuple,
-    type=type,
-    len=len,
-):
+    func: str,
+    args: tuple[Any, ...],
+    kwds: dict[str, Any],
+    typed: bool,
+    kwd_mark: tuple[object, ...] = (object(),),
+    fasttypes: set[type] = {int, str, frozenset, type(None)},
+    sorted: Callable[..., list[tuple[str, Any]]] = sorted,
+    tuple: type[tuple] = tuple,
+    type: type[type] = type,
+    len: Callable[..., int] = len,
+) -> Hashable:
     "Make a cache key from optionally typed positional and keyword arguments"
     key = args
     key += kwd_mark
@@ -73,7 +120,12 @@ RUN = 2
 VERIFY = 3
 
 
-def lru_cache(maxsize=100, typed=False, mode=None, cache=None):
+def lru_cache(
+    maxsize: int | None = 100,
+    typed: bool = False,
+    mode: int | None = None,
+    cache: MutableMapping[Any, Any] | None = None,
+) -> Callable[[Callable[P, R]], CachedCallable[P, R]]:
     """Least-recently-used cache decorator.
 
     If *maxsize* is set to None, the LRU features are disabled and the cache
@@ -107,7 +159,7 @@ def lru_cache(maxsize=100, typed=False, mode=None, cache=None):
     # The internals of the lru_cache are encapsulated for thread safety and
     # to allow the implementation to change (including a possible C version).
 
-    def decorating_function(user_function):
+    def decorating_function(user_function: Callable[P, R]) -> CachedCallable[P, R]:
         lock = RLock()  # because linkedlist updates aren't threadsafe
 
         _cache = cache
@@ -124,14 +176,14 @@ def lru_cache(maxsize=100, typed=False, mode=None, cache=None):
         cache_get = _cache.get  # bound method to lookup key or return None
         _len = len  # localize the global len() function
 
-        root = []  # root of the circular doubly linked list
+        root: list[Any] = []  # root of the circular doubly linked list
         root[:] = [root, root, None, None]  # initialize by pointing to self
         nonlocal_root = [root]  # make updateable non-locally
         PREV, NEXT, KEY, RESULT = 0, 1, 2, 3  # names for the link fields
 
         if _maxsize == 0:
 
-            def wrapper(*args, **kwds):
+            def wrapper(*args: P.args, **kwds: P.kwargs) -> R:
                 # no caching, just do a statistics update after a successful call
                 result = user_function(*args, **kwds)
                 stats[MISSES] += 1
@@ -139,7 +191,7 @@ def lru_cache(maxsize=100, typed=False, mode=None, cache=None):
 
         elif _maxsize is None:
 
-            def wrapper(*args, **kwds):
+            def wrapper(*args: P.args, **kwds: P.kwargs) -> R:
                 # simple caching without ordering or size limit
                 key = make_key(user_function.__name__, args, kwds, typed, ())
                 result = cache_get(key, root)  # root used here as a unique not-found sentinel
@@ -169,13 +221,13 @@ def lru_cache(maxsize=100, typed=False, mode=None, cache=None):
                 result = user_function(*args, **kwds)
                 _cache[key] = result
                 if mode == LEARN:
-                    _cache.sync()
+                    cast(PersistentDict, _cache).sync()
                 stats[MISSES] += 1
                 return result
 
         else:
 
-            def wrapper(*args, **kwds):
+            def wrapper(*args: P.args, **kwds: P.kwargs) -> R:
                 # size limited caching that tracks accesses by recency
                 key = make_key(user_function.__name__, args, kwds, typed, ())
                 with lock:
@@ -221,12 +273,12 @@ def lru_cache(maxsize=100, typed=False, mode=None, cache=None):
                     stats[MISSES] += 1
                 return result
 
-        def cache_info():
+        def cache_info() -> CacheInfo:
             """Report cache statistics"""
             with lock:
-                return _CacheInfo(stats[HITS], stats[MISSES], _maxsize, len(_cache))
+                return CacheInfo(stats[HITS], stats[MISSES], _maxsize, len(_cache))
 
-        def cache_clear():
+        def cache_clear() -> None:
             """Clear the cache and cache statistics"""
             with lock:
                 _cache.clear()
@@ -234,9 +286,7 @@ def lru_cache(maxsize=100, typed=False, mode=None, cache=None):
                 root[:] = [root, root, None, None]
                 stats[:] = [0, 0]
 
-        wrapper.__wrapped__ = user_function
-        wrapper.cache_info = cache_info
-        wrapper.cache_clear = cache_clear
-        return update_wrapper(wrapper, user_function)
+        vars(wrapper).update(cache_info=cache_info, cache_clear=cache_clear)
+        return cast("CachedCallable[P, R]", update_wrapper(wrapper, user_function))
 
     return decorating_function

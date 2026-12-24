@@ -41,7 +41,7 @@ class TxAligRenderer(BasicRenderer):
         c_pos = None
 
         counter = -1
-        for pdata in data.position_details:
+        for pdata in data.position_details or ():
             counter += 1
 
             if pdata.mapped_pos is None:
@@ -80,9 +80,9 @@ class TxAligRenderer(BasicRenderer):
                     continue
 
                 # print(p, c_pos, c3, bg_col )
-                if n_pos >= 0:
-                    base = pdata.tx
-                    if self.config.use_color and c_pos > 0:
+                if n_pos is not None and n_pos >= 0:
+                    base = pdata.tx or " "
+                    if self.config.use_color and c_pos is not None and c_pos > 0:
                         if bg_col:
                             var_str += COLOR_MAP["codon1"] + base + ENDC
                         else:
@@ -95,7 +95,7 @@ class TxAligRenderer(BasicRenderer):
 
             elif cig in {"X", "D"}:
                 # for mismatches and tx-insertions show sequence
-                var_str += pdata.tx
+                var_str += pdata.tx or " "
                 continue
 
             else:

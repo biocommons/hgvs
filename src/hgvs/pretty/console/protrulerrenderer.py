@@ -24,7 +24,7 @@ class ProtRulerRenderer(BasicRenderer):
 
         count = -1
         prev_aa = -1
-        for pdata in data.position_details:
+        for pdata in data.position_details or ():
             count += 1
 
             if not pdata.mapped_pos:

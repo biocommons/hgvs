@@ -1,7 +1,11 @@
 """Projects variants between sequences using AlignmentMapper."""
 
+from __future__ import annotations
+
 import copy
 import logging
+from collections.abc import Iterator, Sequence
+from typing import TYPE_CHECKING, TypedDict, cast
 
 from bioutils.sequences import TranslationTable, reverse_complement
 
@@ -23,13 +27,26 @@ from hgvs.exceptions import (
     HGVSUnsupportedOperationError,
 )
 from hgvs.utils import altseq_to_hgvsp, altseqbuilder
-from hgvs.utils.position import get_start_end, get_start_end_interbase
+from hgvs.utils.position import _nucleotide_positions, get_start_end_interbase
 from hgvs.utils.reftranscriptdata import RefTranscriptData
+
+if TYPE_CHECKING:
+    from hgvs.alignmentmapper import AlignmentMapper
+    from hgvs.edit import Dup, Edit, Inv, NARefAlt
+    from hgvs.location import Interval
+    from hgvs.sequencevariant import SequenceVariant
 
 _logger = logging.getLogger(__name__)
 
 _SHUFFLE_3PRIME = 3
 _SHUFFLE_5PRIME = 5
+
+
+class _GapSegments(TypedDict):
+    """Insertion offsets and deletion spans within a genomic interval."""
+
+    I: set[int]  # noqa: E741
+    D: list[tuple[int, int, int]]
 
 
 class VariantMapper:
@@ -74,12 +91,13 @@ class VariantMapper:
     def __init__(
         self,
         hdp: hgvs.dataproviders.interface.Interface,
-        replace_reference=hgvs.global_config.mapping.replace_reference,
-        prevalidation_level=hgvs.global_config.mapping.prevalidation_level,
-        add_gene_symbol=hgvs.global_config.mapping.add_gene_symbol,
-        shift_over_boundary=hgvs.global_config.mapping.shift_over_boundary,
-        shift_over_boundary_preference=hgvs.global_config.mapping.shift_over_boundary_preference,
-    ):
+        replace_reference: bool = hgvs.global_config.mapping.replace_reference,
+        prevalidation_level: str | None = hgvs.global_config.mapping.prevalidation_level,
+        add_gene_symbol: bool = hgvs.global_config.mapping.add_gene_symbol,
+        shift_over_boundary: bool = hgvs.global_config.mapping.shift_over_boundary,
+        shift_over_boundary_preference: str
+        | None = hgvs.global_config.mapping.shift_over_boundary_preference,
+    ) -> None:
         """
         :param bool replace_reference: replace reference (entails additional network access)
         :param str prevalidation_level: None or Intrinsic or Extrinsic validation before mapping
@@ -93,7 +111,9 @@ class VariantMapper:
         else:
             self.prevalidation_level = PrevalidationLevel[prevalidation_level.upper()]
         if self.prevalidation_level == PrevalidationLevel.NONE:
-            self._validator = None
+            self._validator: hgvs.validator.IntrinsicValidator | hgvs.validator.Validator | None = (
+                None
+            )
         elif self.prevalidation_level == PrevalidationLevel.INTRINSIC:
             self._validator = hgvs.validator.IntrinsicValidator(strict=False)
         else:
@@ -112,7 +132,12 @@ class VariantMapper:
     # ############################################################################
     # g⟷t
 
-    def g_to_t(self, var_g, tx_ac, alt_aln_method=hgvs.global_config.mapping.alt_aln_method):
+    def g_to_t(
+        self,
+        var_g: SequenceVariant,
+        tx_ac: str,
+        alt_aln_method: str = hgvs.global_config.mapping.alt_aln_method,
+    ) -> SequenceVariant:
         if var_g.type not in "gm":
             raise HGVSInvalidVariantError("Expected a g. or m. variant; got " + str(var_g))
 
@@ -120,7 +145,7 @@ class VariantMapper:
             self._validator.validate(var_g)
         var_g.fill_ref(self.hdp)
         mapper = self._fetch_AlignmentMapper(
-            tx_ac=tx_ac, alt_ac=var_g.ac, alt_aln_method=alt_aln_method
+            tx_ac=tx_ac, alt_ac=var_g.require_ac(), alt_aln_method=alt_aln_method
         )
         if mapper.is_coding_transcript:
             var_out = VariantMapper.g_to_c(
@@ -132,7 +157,12 @@ class VariantMapper:
             )
         return var_out
 
-    def t_to_g(self, var_t, alt_ac, alt_aln_method=hgvs.global_config.mapping.alt_aln_method):
+    def t_to_g(
+        self,
+        var_t: SequenceVariant,
+        alt_ac: str,
+        alt_aln_method: str = hgvs.global_config.mapping.alt_aln_method,
+    ) -> SequenceVariant:
         if var_t.type not in "cn":
             raise HGVSInvalidVariantError("Expected a c. or n. variant; got " + str(var_t))
         if self._validator:
@@ -150,7 +180,12 @@ class VariantMapper:
 
     # ############################################################################
     # g⟷n
-    def g_to_n(self, var_g, tx_ac, alt_aln_method=hgvs.global_config.mapping.alt_aln_method):
+    def g_to_n(
+        self,
+        var_g: SequenceVariant,
+        tx_ac: str,
+        alt_aln_method: str = hgvs.global_config.mapping.alt_aln_method,
+    ) -> SequenceVariant:
         """Given a parsed g. variant, return a n. variant on the specified
         transcript using the specified alignment method (default is
         "splign" from NCBI).
@@ -168,7 +203,7 @@ class VariantMapper:
         if self._validator:
             self._validator.validate(var_g)
         mapper = self._fetch_AlignmentMapper(
-            tx_ac=tx_ac, alt_ac=var_g.ac, alt_aln_method=alt_aln_method
+            tx_ac=tx_ac, alt_ac=var_g.require_ac(), alt_aln_method=alt_aln_method
         )
 
         if (
@@ -217,7 +252,7 @@ class VariantMapper:
             ac=tx_ac, type="n", posedit=hgvs.posedit.PosEdit(pos_n, edit_n)
         )
 
-        s, e = get_start_end(var_n)
+        s, e = _nucleotide_positions(var_n)
 
         if (
             self.replace_reference
@@ -231,7 +266,12 @@ class VariantMapper:
             self._update_gene_symbol(var_n, var_g.gene)
         return var_n
 
-    def n_to_g(self, var_n, alt_ac, alt_aln_method=hgvs.global_config.mapping.alt_aln_method):
+    def n_to_g(
+        self,
+        var_n: SequenceVariant,
+        alt_ac: str,
+        alt_aln_method: str = hgvs.global_config.mapping.alt_aln_method,
+    ) -> SequenceVariant:
         """Given a parsed n. variant, return a g. variant on the specified
         transcript using the specified alignment method (default is
         "splign" from NCBI).
@@ -250,7 +290,7 @@ class VariantMapper:
             self._validator.validate(var_n)
         var_n.fill_ref(self.hdp, alt_ac=alt_ac, alt_aln_method=alt_aln_method)
         mapper = self._fetch_AlignmentMapper(
-            tx_ac=var_n.ac, alt_ac=alt_ac, alt_aln_method=alt_aln_method
+            tx_ac=var_n.require_ac(), alt_ac=alt_ac, alt_aln_method=alt_aln_method
         )
         pos_g = mapper.n_to_g(var_n.posedit.pos)
         if not pos_g.uncertain:
@@ -276,7 +316,12 @@ class VariantMapper:
 
     # ############################################################################
     # g⟷c
-    def g_to_c(self, var_g, tx_ac, alt_aln_method=hgvs.global_config.mapping.alt_aln_method):
+    def g_to_c(
+        self,
+        var_g: SequenceVariant,
+        tx_ac: str,
+        alt_aln_method: str = hgvs.global_config.mapping.alt_aln_method,
+    ) -> SequenceVariant:
         """Given a parsed g. variant, return a c. variant on the specified
         transcript using the specified alignment method (default is
         "splign" from NCBI).
@@ -296,7 +341,7 @@ class VariantMapper:
 
         var_g.fill_ref(self.hdp)
         mapper = self._fetch_AlignmentMapper(
-            tx_ac=tx_ac, alt_ac=var_g.ac, alt_aln_method=alt_aln_method
+            tx_ac=tx_ac, alt_ac=var_g.require_ac(), alt_aln_method=alt_aln_method
         )
         pos_c = mapper.g_to_c(var_g.posedit.pos)
         if not pos_c.uncertain:
@@ -346,7 +391,12 @@ class VariantMapper:
             self._update_gene_symbol(var_c, var_g.gene)
         return var_c
 
-    def c_to_g(self, var_c, alt_ac, alt_aln_method=hgvs.global_config.mapping.alt_aln_method):
+    def c_to_g(
+        self,
+        var_c: SequenceVariant,
+        alt_ac: str,
+        alt_aln_method: str = hgvs.global_config.mapping.alt_aln_method,
+    ) -> SequenceVariant:
         """Given a parsed c. variant, return a g. variant on the specified
         transcript using the specified alignment method (default is
         "splign" from NCBI).
@@ -365,7 +415,7 @@ class VariantMapper:
             self._validator.validate(var_c)
         var_c.fill_ref(self.hdp, alt_ac=alt_ac, alt_aln_method=alt_aln_method)
         mapper = self._fetch_AlignmentMapper(
-            tx_ac=var_c.ac, alt_ac=alt_ac, alt_aln_method=alt_aln_method
+            tx_ac=var_c.require_ac(), alt_ac=alt_ac, alt_aln_method=alt_aln_method
         )
         pos_g = mapper.c_to_g(var_c.posedit.pos)
 
@@ -396,10 +446,10 @@ class VariantMapper:
     # c⟷n
     def c_to_n(
         self,
-        var_c,
-        alt_ac=None,
-        alt_aln_method=hgvs.global_config.mapping.alt_aln_method,
-    ):
+        var_c: SequenceVariant,
+        alt_ac: str | None = None,
+        alt_aln_method: str = hgvs.global_config.mapping.alt_aln_method,
+    ) -> SequenceVariant:
         """Given a parsed c. variant, return a n. variant on the specified
         transcript using the specified alignment method (default is
         "transcript" indicating a self alignment).
@@ -416,7 +466,7 @@ class VariantMapper:
             self._validator.validate(var_c)
         var_c.fill_ref(self.hdp, alt_ac=alt_ac, alt_aln_method=alt_aln_method)
         mapper = self._fetch_AlignmentMapper(
-            tx_ac=var_c.ac, alt_ac=var_c.ac, alt_aln_method="transcript"
+            tx_ac=var_c.require_ac(), alt_ac=var_c.require_ac(), alt_aln_method="transcript"
         )
         pos_n = mapper.c_to_n(var_c.posedit.pos)
         if isinstance(var_c.posedit.edit, hgvs.edit.NARefAlt | hgvs.edit.Dup | hgvs.edit.Inv):
@@ -435,10 +485,10 @@ class VariantMapper:
 
     def n_to_c(
         self,
-        var_n,
-        alt_ac=None,
-        alt_aln_method=hgvs.global_config.mapping.alt_aln_method,
-    ):
+        var_n: SequenceVariant,
+        alt_ac: str | None = None,
+        alt_aln_method: str = hgvs.global_config.mapping.alt_aln_method,
+    ) -> SequenceVariant:
         """Given a parsed n. variant, return a c. variant on the specified
         transcript using the specified alignment method (default is
         "transcript" indicating a self alignment).
@@ -455,7 +505,7 @@ class VariantMapper:
             self._validator.validate(var_n)
         var_n.fill_ref(self.hdp, alt_ac=alt_ac, alt_aln_method=alt_aln_method)
         mapper = self._fetch_AlignmentMapper(
-            tx_ac=var_n.ac, alt_ac=var_n.ac, alt_aln_method="transcript"
+            tx_ac=var_n.require_ac(), alt_ac=var_n.require_ac(), alt_aln_method="transcript"
         )
         pos_c = mapper.n_to_c(var_n.posedit.pos)
         if isinstance(var_n.posedit.edit, hgvs.edit.NARefAlt | hgvs.edit.Dup | hgvs.edit.Inv):
@@ -476,12 +526,12 @@ class VariantMapper:
     # c ⟶ p
     def c_to_p(
         self,
-        var_c,
-        pro_ac=None,
-        alt_ac=None,
-        alt_aln_method=hgvs.global_config.mapping.alt_aln_method,
-        translation_table=TranslationTable.standard,
-    ):
+        var_c: SequenceVariant,
+        pro_ac: str | None = None,
+        alt_ac: str | None = None,
+        alt_aln_method: str = hgvs.global_config.mapping.alt_aln_method,
+        translation_table: TranslationTable = TranslationTable.standard,
+    ) -> SequenceVariant:
         """
         Converts a c. SequenceVariant to a p. SequenceVariant on the specified protein accession
         Author: Rudy Rico
@@ -498,7 +548,7 @@ class VariantMapper:
             self._validator.validate(var_c)
         var_c.fill_ref(self.hdp, alt_ac=alt_ac, alt_aln_method=alt_aln_method)
         reference_data = RefTranscriptData(
-            self.hdp, var_c.ac, pro_ac, translation_table=translation_table
+            self.hdp, var_c.require_ac(), pro_ac, translation_table=translation_table
         )
         # Use the actual translation table from reference_data (may have been auto-detected)
         builder = altseqbuilder.AltSeqBuilder(
@@ -518,7 +568,9 @@ class VariantMapper:
                 for shifted_var_c in VariantMapper._var_c_shifts(
                     self, var_c, alt_ac, alt_aln_method
                 ):
-                    shifted_reference_data = RefTranscriptData(self.hdp, shifted_var_c.ac, pro_ac)
+                    shifted_reference_data = RefTranscriptData(
+                        self.hdp, shifted_var_c.require_ac(), pro_ac
+                    )
                     shifted_builder = altseqbuilder.AltSeqBuilder(
                         shifted_var_c, shifted_reference_data
                     )
@@ -555,8 +607,11 @@ class VariantMapper:
     # Internal methods
 
     def _replace_reference(
-        self, var, alt_ac=None, alt_aln_method=hgvs.global_config.mapping.alt_aln_method
-    ):
+        self,
+        var: SequenceVariant,
+        alt_ac: str | None = None,
+        alt_aln_method: str = hgvs.global_config.mapping.alt_aln_method,
+    ) -> SequenceVariant:
         """fetch reference sequence for variant and update (in-place) if necessary"""
 
         if var.type not in "cgmnr":
@@ -586,14 +641,14 @@ class VariantMapper:
             # For c. variants, we need coords on underlying sequences
             if var.type == "c":
                 mapper = self._fetch_AlignmentMapper(
-                    tx_ac=var.ac, alt_ac=alt_ac, alt_aln_method=alt_aln_method
+                    tx_ac=var.require_ac(), alt_ac=alt_ac, alt_aln_method=alt_aln_method
                 )
                 pos = mapper.c_to_g(var.posedit.pos)
                 ac = alt_ac
                 _type = "g"
             if var.type == "n":
                 mapper = self._fetch_AlignmentMapper(
-                    tx_ac=var.ac, alt_ac=alt_ac, alt_aln_method=alt_aln_method
+                    tx_ac=var.require_ac(), alt_ac=alt_ac, alt_aln_method=alt_aln_method
                 )
                 pos = mapper.n_to_g(var.posedit.pos)
                 ac = alt_ac
@@ -601,14 +656,14 @@ class VariantMapper:
         elif var.type == "c":
             # For c. variants, we need coords on underlying sequences
             mapper = self._fetch_AlignmentMapper(
-                tx_ac=var.ac, alt_ac=var.ac, alt_aln_method="transcript"
+                tx_ac=var.require_ac(), alt_ac=var.require_ac(), alt_aln_method="transcript"
             )
             pos = mapper.c_to_n(var.posedit.pos)
-            ac = var.ac
+            ac = var.require_ac()
             _type = var.type
         else:
             pos = var.posedit.pos
-            ac = var.ac
+            ac = var.require_ac()
             _type = var.type
 
         seq_start, seq_end = get_start_end_interbase(pos, outer_confidence=True)
@@ -636,7 +691,9 @@ class VariantMapper:
         return var
 
     @lru_cache(maxsize=hgvs.global_config.lru_cache.maxsize)
-    def _fetch_AlignmentMapper(self, tx_ac, alt_ac, alt_aln_method):
+    def _fetch_AlignmentMapper(
+        self, tx_ac: str, alt_ac: str, alt_aln_method: str
+    ) -> AlignmentMapper:
         """
         Get a new AlignmentMapper for the given transcript accession (ac),
         possibly caching the result.
@@ -646,10 +703,13 @@ class VariantMapper:
         )
 
     @staticmethod
-    def _convert_edit_check_strand(strand, edit_in):
+    def _convert_edit_check_strand(
+        strand: int, edit_in: NARefAlt | Dup | Inv
+    ) -> NARefAlt | Dup | Inv:
         """
         Convert an edit from one type to another, based on the stand and type
         """
+        edit_out: NARefAlt | Dup | Inv
         if isinstance(edit_in, hgvs.edit.NARefAlt):
             if strand == 1:
                 edit_out = copy.deepcopy(edit_in)
@@ -685,8 +745,8 @@ class VariantMapper:
             raise NotImplementedError(msg)
         return edit_out
 
-    def _get_altered_sequence(self, strand, interval, var):
-        seq = list(self.hdp.get_seq(var.ac, interval.start.base - 1, interval.end.base))
+    def _get_altered_sequence(self, strand: int, interval: Interval, var: SequenceVariant) -> str:
+        seq = list(self.hdp.get_seq(var.require_ac(), interval.start.base - 1, interval.end.base))
         # positions are 0-based and half-open
         pos_start = var.posedit.pos.start.base - interval.start.base
         pos_end = var.posedit.pos.end.base - interval.start.base + 1
@@ -711,12 +771,12 @@ class VariantMapper:
             msg = f"Getting altered sequence for {edit.type} is unsupported"
             raise HGVSUnsupportedOperationError(msg)
 
-        seq = "".join(seq)
+        altered = "".join(seq)
         if strand == -1:
-            seq = reverse_complement(seq)
-        return seq
+            altered = reverse_complement(altered)
+        return altered
 
-    def _variant_spans_i_segment(self, mapper, var_g):
+    def _variant_spans_i_segment(self, mapper: AlignmentMapper, var_g: SequenceVariant) -> bool:
         """Return True if var_g straddles a normal-to-I-segment boundary in the CIGAR.
 
         I-segments are genomic positions with no transcript equivalent. The fix is needed
@@ -724,6 +784,9 @@ class VariantMapper:
         "=" region, the other landing in an I-segment). When the entire variant lies within an
         I-segment, the existing uncertain-path logic handles it correctly.
         """
+        if mapper.cigarmapper is None:
+            msg = "Mapping alignment gaps requires a CIGAR"
+            raise HGVSInvalidIntervalError(msg)
         gc_offset = mapper.gc_offset
         ref_pos = mapper.cigarmapper.ref_pos
         cigar_op = mapper.cigarmapper.cigar_op
@@ -752,13 +815,18 @@ class VariantMapper:
         ops = {start_op, end_op}
         return "I" in ops and ops != {"I"}
 
-    def _expand_pos_g_for_adjacent_gap(self, mapper, var_g):
+    def _expand_pos_g_for_adjacent_gap(
+        self, mapper: AlignmentMapper, var_g: SequenceVariant
+    ) -> Interval:
         """Return a copy of var_g.posedit.pos expanded to include any adjacent I-segment.
 
         When the variant's interbase end sits at the start of an I-segment (or its
         interbase start sits at the end of an I-segment), extend pos_g so that
         _get_altered_tx_sequence sees the full I-segment in seq and i_offsets.
         """
+        if mapper.cigarmapper is None:
+            msg = "Mapping alignment gaps requires a CIGAR"
+            raise HGVSInvalidIntervalError(msg)
         gc_offset = mapper.gc_offset
         ref_pos = mapper.cigarmapper.ref_pos
         cigar_op = mapper.cigarmapper.cigar_op
@@ -783,7 +851,7 @@ class VariantMapper:
 
         return pos_g
 
-    def _gap_segments_within_pos_g(self, mapper, pos_g):
+    def _gap_segments_within_pos_g(self, mapper: AlignmentMapper, pos_g: Interval) -> _GapSegments:
         """Return gap segments (I and D CIGAR ops) that fall within genomic interval pos_g.
 
         I-segments: genomic bases with no transcript equivalent.
@@ -798,6 +866,9 @@ class VariantMapper:
         """
         i_offsets = set()
         d_segments = []
+        if mapper.cigarmapper is None:
+            msg = "Mapping alignment gaps requires a CIGAR"
+            raise HGVSInvalidIntervalError(msg)
         cigar_ops = mapper.cigarmapper.cigar_op
         ref_pos = mapper.cigarmapper.ref_pos
         tgt_pos = mapper.cigarmapper.tgt_pos
@@ -828,7 +899,7 @@ class VariantMapper:
 
         return {"I": i_offsets, "D": d_segments}
 
-    def _variant_has_internal_gap(self, mapper, var_g):
+    def _variant_has_internal_gap(self, mapper: AlignmentMapper, var_g: SequenceVariant) -> bool:
         """Return True if any I or D CIGAR segment falls strictly inside var_g's interval.
 
         This is distinct from _variant_spans_i_segment which checks endpoint CIGAR ops.
@@ -838,7 +909,9 @@ class VariantMapper:
         gaps = self._gap_segments_within_pos_g(mapper, var_g.posedit.pos)
         return bool(gaps["I"] or gaps["D"])
 
-    def _build_tx_ref_alt_strings(self, seq, i_offsets, var_start, var_end, edit):
+    def _build_tx_ref_alt_strings(
+        self, seq: Sequence[str], i_offsets: set[int], var_start: int, var_end: int, edit: Edit
+    ) -> tuple[str, str]:
         """Build transcript-level ref/alt strings for an edit, excluding I-segment positions.
 
         I-segment positions are genomic bases with no transcript equivalent, so they are
@@ -850,11 +923,15 @@ class VariantMapper:
             # Insertion between two positions: prefix includes var_start base
             prefix_tx = [seq[j] for j in range(var_start + 1) if j not in i_offsets]
             suffix_tx = [seq[j] for j in range(var_start + 1, len(seq)) if j not in i_offsets]
-            tx_alt_str = "".join(prefix_tx) + (edit.alt or "") + "".join(suffix_tx)
+            tx_alt_str = (
+                "".join(prefix_tx) + (cast(hgvs.edit.NARefAlt, edit).alt or "") + "".join(suffix_tx)
+            )
         elif edit.type == "sub":
             prefix_tx = [seq[j] for j in range(var_start) if j not in i_offsets]
             suffix_tx = [seq[j] for j in range(var_start + 1, len(seq)) if j not in i_offsets]
-            tx_alt_str = "".join(prefix_tx) + (edit.alt or "") + "".join(suffix_tx)
+            tx_alt_str = (
+                "".join(prefix_tx) + (cast(hgvs.edit.NARefAlt, edit).alt or "") + "".join(suffix_tx)
+            )
         elif edit.type == "del":
             prefix_tx = [seq[j] for j in range(var_start) if j not in i_offsets]
             suffix_tx = [seq[j] for j in range(var_end, len(seq)) if j not in i_offsets]
@@ -869,7 +946,9 @@ class VariantMapper:
 
         return tx_ref_str, tx_alt_str
 
-    def _build_tx_alt_for_delins_family(self, seq, i_offsets, var_start, var_end, edit):
+    def _build_tx_alt_for_delins_family(
+        self, seq: Sequence[str], i_offsets: set[int], var_start: int, var_end: int, edit: Edit
+    ) -> str:
         """Build the transcript alt string for delins/dup/inv/identity edit types."""
         prefix_tx = [seq[j] for j in range(var_start) if j not in i_offsets]
         if edit.type == "delins":
@@ -880,7 +959,7 @@ class VariantMapper:
             suffix_tx = [
                 seq[j] for j in range(var_end, len(seq)) if j not in i_offsets or j == var_end
             ]
-            ins_seq = edit.alt or ""
+            ins_seq = cast(hgvs.edit.NARefAlt, edit).alt or ""
         else:
             # For dup/inv/identity the duplicated/inverted/copied sequence must be
             # transcript-only bases — exclude any I-segment positions from the variant range.
@@ -896,7 +975,9 @@ class VariantMapper:
                 ins_seq = clean_variant_seq
         return "".join(prefix_tx) + ins_seq + "".join(suffix_tx)
 
-    def _trim_common_prefix_suffix(self, tx_ref_str, tx_alt_str):
+    def _trim_common_prefix_suffix(
+        self, tx_ref_str: str, tx_alt_str: str
+    ) -> tuple[str, str, int, int]:
         """Trim the common prefix/suffix of two strings to find the minimal edit.
 
         Returns (ref_trimmed, alt_trimmed, n_prefix, n_suffix).
@@ -918,7 +999,14 @@ class VariantMapper:
         alt_trimmed = tx_alt_str[n_prefix : len(tx_alt_str) - n_suffix if n_suffix else None]
         return ref_trimmed, alt_trimmed, n_prefix, n_suffix
 
-    def _get_altered_tx_sequence(self, strand, mapper, pos_g, var_g, tx_pos):
+    def _get_altered_tx_sequence(
+        self,
+        strand: int,
+        mapper: AlignmentMapper,
+        pos_g: Interval,
+        var_g: SequenceVariant,
+        tx_pos: Interval,
+    ) -> tuple[NARefAlt, Interval]:
         """Compute transcript-level edit for variants at alignment gaps (uncertain path).
 
         Correctly handles I-segment positions (genomic bases with no transcript equivalent)
@@ -927,7 +1015,7 @@ class VariantMapper:
         Returns (NARefAlt, adjusted_tx_pos).
         """
         # Fetch genomic reference for pos_g
-        seq = list(self.hdp.get_seq(var_g.ac, pos_g.start.base - 1, pos_g.end.base))
+        seq = list(self.hdp.get_seq(var_g.require_ac(), pos_g.start.base - 1, pos_g.end.base))
 
         # Find gap segment positions (0-based offsets into seq)
         gaps = self._gap_segments_within_pos_g(mapper, pos_g)
@@ -962,18 +1050,20 @@ class VariantMapper:
 
         return hgvs.edit.NARefAlt(ref=ref_trimmed, alt=alt_trimmed), adjusted_pos
 
-    def _update_gene_symbol(self, var, symbol):
+    def _update_gene_symbol(self, var: SequenceVariant, symbol: str | None) -> SequenceVariant:
         if not symbol:
-            symbol = self.hdp.get_tx_identity_info(var.ac).hgnc
+            symbol = self.hdp.get_tx_identity_info(var.require_ac()).hgnc
         var.gene = symbol
         return var
 
-    def _var_c_shifts(self, var_c, alt_ac, alt_aln_method):
+    def _var_c_shifts(
+        self, var_c: SequenceVariant, alt_ac: str, alt_aln_method: str
+    ) -> Iterator[SequenceVariant]:
         """Try to shift c. variants to find alternative representations."""
         if not var_c.posedit or var_c.posedit.edit.type not in ("ins", "dup"):
             return
         strand = self._fetch_AlignmentMapper(
-            tx_ac=var_c.ac, alt_ac=alt_ac, alt_aln_method=alt_aln_method
+            tx_ac=var_c.require_ac(), alt_ac=alt_ac, alt_aln_method=alt_aln_method
         ).strand
         var_g = VariantMapper.c_to_g(self, var_c, alt_ac=alt_ac, alt_aln_method=alt_aln_method)
         for shifted_var_g in self._var_g_shifts(
@@ -981,7 +1071,7 @@ class VariantMapper:
         ):
             try:
                 shifted_var_c = VariantMapper.g_to_c(
-                    self, shifted_var_g, tx_ac=var_c.ac, alt_aln_method=alt_aln_method
+                    self, shifted_var_g, tx_ac=var_c.require_ac(), alt_aln_method=alt_aln_method
                 )
                 yield shifted_var_c
             except (
@@ -991,7 +1081,9 @@ class VariantMapper:
             ):
                 pass
 
-    def _var_g_shifts(self, var_g, strand, alt_aln_method):
+    def _var_g_shifts(
+        self, var_g: SequenceVariant, strand: int, alt_aln_method: str
+    ) -> Iterator[SequenceVariant]:
         """Try to shift g. variants to find alternative representations."""
         prev_var_g_strs = [str(var_g)]
         for shuffle_direction in [_SHUFFLE_3PRIME, _SHUFFLE_5PRIME]:
@@ -1010,7 +1102,9 @@ class VariantMapper:
             ):
                 pass
 
-    def _var_g_shift_with_rewrite(self, var_g, shuffle_direction, strand, alt_aln_method):
+    def _var_g_shift_with_rewrite(
+        self, var_g: SequenceVariant, shuffle_direction: int, strand: int, alt_aln_method: str
+    ) -> SequenceVariant:
         """Attempt to shift a variant all the way left or right. Rewrite
         duplications as insertions so that the variant is shifted farther
         than would normally be possible using the HGVS notation."""

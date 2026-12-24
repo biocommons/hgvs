@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from hgvs.pretty.console.renderer import BasicRenderer
 from hgvs.pretty.models import VariantData
 
@@ -16,13 +18,13 @@ class ChrPositionInfo(BasicRenderer):
         with commas, while others are represented by spaces.
     """
 
-    def legend(self):
+    def legend(self) -> str:
         return "          : "
 
     def display(self, data: VariantData) -> str:
         count = -1
         var_seq = ""
-        for pdata in data.position_details:
+        for pdata in data.position_details or ():
             count += 1
             g = pdata.chromosome_pos
 

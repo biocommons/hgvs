@@ -31,13 +31,13 @@ class TxRefDisagreeRenderer(BasicRenderer):
 
         var_str = ""
 
-        for pdata in data.position_details:
+        for pdata in data.position_details or ():
             c_offset = pdata.c_offset
             if not pdata.mapped_pos:
                 var_str += " "
                 continue
 
-            cig = pdata.cigar_ref
+            cig = pdata.cigar_ref or " "
             if cig == "=":
                 var_str += " "
             elif cig == "N" or c_offset != 0:

@@ -27,7 +27,7 @@ class ChromSeqRendered(BasicRenderer):
     def display(self, data: VariantData) -> str:
         """colors the ref sequences with adenine (A, green), thymine (T, red), cytosine (C, yellow), and guanine (G, blue)"""
         var_seq = ""
-        for p in data.position_details:
+        for p in data.position_details or ():
             c = p.ref
 
             if not c:

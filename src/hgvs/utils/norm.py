@@ -4,12 +4,15 @@ https://github.com/bioinformed/vgraph
 
 """
 
+from __future__ import annotations
+
 from collections import namedtuple
+from collections.abc import Sequence
 
 from bioutils.normalize import roll_left, roll_right
 
 
-def trim_common_suffixes(strs, min_len=0):
+def trim_common_suffixes(strs: Sequence[str], min_len: int = 0) -> tuple[int, Sequence[str]]:
     """
     trim common suffixes
 
@@ -21,7 +24,7 @@ def trim_common_suffixes(strs, min_len=0):
     if len(strs) < 2:
         return 0, strs
 
-    rev_strs = [s[::-1] for s in strs]
+    rev_strs: Sequence[str] = [s[::-1] for s in strs]
 
     trimmed, rev_strs = trim_common_prefixes(rev_strs, min_len)
 
@@ -31,7 +34,7 @@ def trim_common_suffixes(strs, min_len=0):
     return trimmed, strs
 
 
-def trim_common_prefixes(strs, min_len=0):
+def trim_common_prefixes(strs: Sequence[str], min_len: int = 0) -> tuple[int, Sequence[str]]:
     """trim common prefixes"""
 
     trimmed = 0
@@ -51,7 +54,7 @@ def trim_common_prefixes(strs, min_len=0):
     return trimmed, strs
 
 
-def _rotate(seq, k):
+def _rotate(seq: str, k: int) -> str:
     """Rotate seq left by k bases (k may be negative or exceed len(seq))"""
     if not seq:
         return seq
@@ -59,7 +62,15 @@ def _rotate(seq, k):
     return seq[k:] + seq[:k]
 
 
-def normalize_alleles_left(ref, start, stop, alleles, bound, ref_step, shuffle=True):  # noqa: ARG001
+def normalize_alleles_left(
+    ref: str,
+    start: int,
+    stop: int,
+    alleles: Sequence[str],
+    bound: int,
+    ref_step: int,  # noqa: ARG001
+    shuffle: bool = True,
+) -> tuple[int, int, Sequence[str]]:
     """
     Normalize loci by removing extraneous reference padding
 
@@ -70,10 +81,10 @@ def normalize_alleles_left(ref, start, stop, alleles, bound, ref_step, shuffle=T
 
     """
 
-    normalized_alleles = namedtuple("shuffled_alleles", "start stop alleles")
+    shuffled_alleles = namedtuple("shuffled_alleles", "start stop alleles")
 
     if len(alleles) < 2:
-        return normalized_alleles(start, stop, alleles)
+        return shuffled_alleles(start, stop, alleles)
 
     # STEP 1: Trim common suffix
     trimmed, alleles = trim_common_suffixes(alleles)
@@ -95,10 +106,18 @@ def normalize_alleles_left(ref, start, stop, alleles, bound, ref_step, shuffle=T
             start -= shift
             stop -= shift
 
-    return normalized_alleles(start, stop, tuple(alleles))
+    return shuffled_alleles(start, stop, tuple(alleles))
 
 
-def normalize_alleles_right(ref, start, stop, alleles, bound, ref_step, shuffle=True):  # noqa: ARG001
+def normalize_alleles_right(
+    ref: str,
+    start: int,
+    stop: int,
+    alleles: Sequence[str],
+    bound: int,
+    ref_step: int,  # noqa: ARG001
+    shuffle: bool = True,
+) -> tuple[int, int, Sequence[str]]:
     """
     Normalize loci by removing extraneous reference padding
 
@@ -109,10 +128,10 @@ def normalize_alleles_right(ref, start, stop, alleles, bound, ref_step, shuffle=
 
     """
 
-    normalized_alleles = namedtuple("shuffled_alleles", "start stop alleles")
+    shuffled_alleles = namedtuple("shuffled_alleles", "start stop alleles")
 
     if len(alleles) < 2:
-        return normalized_alleles(start, stop, alleles)
+        return shuffled_alleles(start, stop, alleles)
 
     # STEP 1: Trim common prefix
     trimmed, alleles = trim_common_prefixes(alleles)
@@ -132,10 +151,19 @@ def normalize_alleles_right(ref, start, stop, alleles, bound, ref_step, shuffle=
             start += shift
             stop += shift
 
-    return normalized_alleles(start, stop, tuple(alleles))
+    return shuffled_alleles(start, stop, tuple(alleles))
 
 
-def normalize_alleles(ref, start, stop, alleles, bound, ref_step, left, shuffle=True):
+def normalize_alleles(
+    ref: str,
+    start: int,
+    stop: int,
+    alleles: Sequence[str],
+    bound: int,
+    ref_step: int,
+    left: bool,
+    shuffle: bool = True,
+) -> tuple[int, int, Sequence[str]]:
     if left:
         return normalize_alleles_left(ref, start, stop, alleles, bound, ref_step, shuffle)
     return normalize_alleles_right(ref, start, stop, alleles, bound, ref_step, shuffle)

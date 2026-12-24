@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from hgvs.pretty.console.renderer import BasicRenderer
 from hgvs.pretty.models import VariantData
 
@@ -15,7 +17,7 @@ class ProtMappingRenderer(BasicRenderer):
         Generates a string representation of the protein mapping positions based on the provided VariantData.
     """
 
-    def legend(self):
+    def legend(self) -> str:
         return "aa pos    : "
 
     def display(self, data: VariantData) -> str:
@@ -24,7 +26,7 @@ class ProtMappingRenderer(BasicRenderer):
         var_str = ""
 
         count = -1
-        for pdata in data.position_details:
+        for pdata in data.position_details or ():
             count += 1
             if not pdata.mapped_pos:
                 var_str += " "
