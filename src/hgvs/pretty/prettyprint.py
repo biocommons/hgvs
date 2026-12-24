@@ -120,7 +120,7 @@ class PrettyPrint:
     def get_hgvs_names(
         self, sv: SequenceVariant, tx_ac: str | None = None
     ) -> tuple[SequenceVariant | None, SequenceVariant | None]:
-        var_g: SequenceVariant | None
+        var_g: SequenceVariant | None = None
         var_c_or_n = None
         if sv.type == "g":
             var_g = sv

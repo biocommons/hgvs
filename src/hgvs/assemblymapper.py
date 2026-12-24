@@ -131,19 +131,58 @@ class AssemblyMapper(VariantMapper):
         var_out = super().g_to_t(var_g, tx_ac, alt_aln_method=self.alt_aln_method)
         return self._maybe_normalize(var_out)
 
-    def c_to_g(self, var_c: SequenceVariant) -> SequenceVariant:  # type: ignore[override]
-        alt_ac = self._alt_ac_for_tx_ac(var_c.require_ac())
-        var_out = super().c_to_g(var_c, alt_ac, alt_aln_method=self.alt_aln_method)
+    def c_to_g(
+        self, var_c: SequenceVariant, alt_ac: str | None = None, alt_aln_method: str | None = None
+    ) -> SequenceVariant:
+        """Map a transcript variant to genomic coordinates.
+
+        :param var_c: The transcript variant.
+        :param alt_ac: Genomic accession, inferred from the assembly when omitted.
+        :param alt_aln_method: Alignment method, defaulting to the mapper configuration.
+        :return: The genomic variant, normalized if requested.
+        """
+        if alt_ac is None:
+            alt_ac = self._alt_ac_for_tx_ac(var_c.require_ac())
+        if alt_aln_method is None:
+            alt_aln_method = self.alt_aln_method
+
+        var_out = super().c_to_g(var_c, alt_ac, alt_aln_method=alt_aln_method)
         return self._maybe_normalize(var_out)
 
-    def n_to_g(self, var_n: SequenceVariant) -> SequenceVariant:  # type: ignore[override]
-        alt_ac = self._alt_ac_for_tx_ac(var_n.require_ac())
-        var_out = super().n_to_g(var_n, alt_ac, alt_aln_method=self.alt_aln_method)
+    def n_to_g(
+        self, var_n: SequenceVariant, alt_ac: str | None = None, alt_aln_method: str | None = None
+    ) -> SequenceVariant:
+        """Map a transcript variant to genomic coordinates.
+
+        :param var_n: The transcript variant.
+        :param alt_ac: Genomic accession, inferred from the assembly when omitted.
+        :param alt_aln_method: Alignment method, defaulting to the mapper configuration.
+        :return: The genomic variant, normalized if requested.
+        """
+        if alt_ac is None:
+            alt_ac = self._alt_ac_for_tx_ac(var_n.require_ac())
+        if alt_aln_method is None:
+            alt_aln_method = self.alt_aln_method
+
+        var_out = super().n_to_g(var_n, alt_ac, alt_aln_method=alt_aln_method)
         return self._maybe_normalize(var_out)
 
-    def t_to_g(self, var_t: SequenceVariant) -> SequenceVariant:  # type: ignore[override]
-        alt_ac = self._alt_ac_for_tx_ac(var_t.require_ac())
-        var_out = super().t_to_g(var_t, alt_ac, alt_aln_method=self.alt_aln_method)
+    def t_to_g(
+        self, var_t: SequenceVariant, alt_ac: str | None = None, alt_aln_method: str | None = None
+    ) -> SequenceVariant:
+        """Map a transcript variant to genomic coordinates.
+
+        :param var_t: The transcript variant.
+        :param alt_ac: Genomic accession, inferred from the assembly when omitted.
+        :param alt_aln_method: Alignment method, defaulting to the mapper configuration.
+        :return: The genomic variant, normalized if requested.
+        """
+        if alt_ac is None:
+            alt_ac = self._alt_ac_for_tx_ac(var_t.require_ac())
+        if alt_aln_method is None:
+            alt_aln_method = self.alt_aln_method
+
+        var_out = super().t_to_g(var_t, alt_ac, alt_aln_method=alt_aln_method)
         return self._maybe_normalize(var_out)
 
     def t_to_p(self, var_t: SequenceVariant) -> SequenceVariant | Literal["non-coding"]:
@@ -247,7 +286,8 @@ class AssemblyMapper(VariantMapper):
         assert len(alt_acs) == 1, "Should have exactly one alignment at this point"
         return alt_acs[0]
 
-    def _fetch_AlignmentMapper(
+    # This convenience method delegates to the cached base method without exposing its controls.
+    def _fetch_AlignmentMapper(  # type: ignore[override]
         self, tx_ac: str, alt_ac: str | None = None, alt_aln_method: str | None = None
     ) -> AlignmentMapper:
         """convenience version of VariantMapper._fetch_AlignmentMapper that

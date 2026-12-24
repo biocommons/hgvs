@@ -22,7 +22,7 @@ class PersistentDict(dict):
         except OSError as err:
             if self.flag == "r":
                 msg = f"Cannot open file {self.filename}"
-            raise OSError(msg) from err
+                raise OSError(msg) from err
         dict.__init__(self, *args, **kwds)
 
     def sync(self) -> None:

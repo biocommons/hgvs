@@ -108,7 +108,9 @@ class Interface(metaclass=abc.ABCMeta):
 
         self.cache = None
         if self.mode is not None:
-            assert cache is not None
+            if cache is None:
+                msg = "A cache path is required in learn, run, or verify mode"
+                raise TypeError(msg)
             if self.mode == LEARN:
                 self.cache = PersistentDict(cache, flag="c")
             else:

@@ -12,11 +12,10 @@ Added persistence capability
 
 from __future__ import annotations
 
-from collections import namedtuple
 from collections.abc import Callable, Hashable, MutableMapping
 from functools import update_wrapper
 from threading import RLock
-from typing import Any, ParamSpec, TypeVar, cast
+from typing import Any, Concatenate, NamedTuple, ParamSpec, Protocol, TypeVar, cast, overload
 
 from hgvs.utils.PersistentDict import PersistentDict
 
@@ -25,7 +24,46 @@ from ..exceptions import HGVSDataNotAvailableError, HGVSVerifyFailedError
 P = ParamSpec("P")
 R = TypeVar("R")
 
-CacheInfo = namedtuple("CacheInfo", ["hits", "misses", "maxsize", "currsize"])
+
+class CacheInfo(NamedTuple):
+    """Cache statistics and the configured size limit."""
+
+    hits: int
+    misses: int
+    maxsize: int | None
+    currsize: int
+
+
+R_co = TypeVar("R_co", covariant=True)
+T = TypeVar("T")
+Q = ParamSpec("Q")
+
+
+class CachedCallable(Protocol[P, R_co]):
+    """A cached function with the signature and controls of its wrapper."""
+
+    @property
+    def __wrapped__(self) -> Callable[P, R_co]:
+        """Return the original function."""
+
+    def __call__(self, *args: P.args, **kwargs: P.kwargs) -> R_co:
+        """Call the function or return a cached result."""
+
+    def cache_info(self) -> CacheInfo:
+        """Return hit counts, miss counts, capacity, and current size."""
+
+    def cache_clear(self) -> None:
+        """Clear the cached results and reset hit and miss counts."""
+
+    @overload
+    def __get__(self, instance: None, owner: type) -> CachedCallable[P, R_co]:
+        """Access the wrapper through the class."""
+
+    @overload
+    def __get__(
+        self: CachedCallable[Concatenate[T, Q], R_co], instance: T, owner: type
+    ) -> CachedCallable[Q, R_co]:
+        """Bind the first argument to an instance."""
 
 
 class _HashedSeq(list):
@@ -87,7 +125,7 @@ def lru_cache(
     typed: bool = False,
     mode: int | None = None,
     cache: MutableMapping[Any, Any] | None = None,
-) -> Callable[[Callable[P, R]], Callable[P, R]]:
+) -> Callable[[Callable[P, R]], CachedCallable[P, R]]:
     """Least-recently-used cache decorator.
 
     If *maxsize* is set to None, the LRU features are disabled and the cache
@@ -121,7 +159,7 @@ def lru_cache(
     # The internals of the lru_cache are encapsulated for thread safety and
     # to allow the implementation to change (including a possible C version).
 
-    def decorating_function(user_function: Callable[P, R]) -> Callable[P, R]:
+    def decorating_function(user_function: Callable[P, R]) -> CachedCallable[P, R]:
         lock = RLock()  # because linkedlist updates aren't threadsafe
 
         _cache = cache
@@ -249,6 +287,6 @@ def lru_cache(
                 stats[:] = [0, 0]
 
         vars(wrapper).update(cache_info=cache_info, cache_clear=cache_clear)
-        return update_wrapper(wrapper, user_function)
+        return cast("CachedCallable[P, R]", update_wrapper(wrapper, user_function))
 
     return decorating_function

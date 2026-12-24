@@ -28,7 +28,7 @@ The AlignmentMapper class is at the heart of mapping between aligned sequences.
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from bioutils.coordinates import strand_int_to_pm
 
@@ -444,7 +444,7 @@ class AlignmentMapper:
         final_interval = hgvs.location.BaseOffsetInterval(
             start=start,
             end=end,
-            uncertain=forward_rna_start_cigar in {"D", "I"} or forward_rna_end_cigar in {"D", "I"},
+            uncertain=forward_rna_start_cigar in "DI" or forward_rna_end_cigar in "DI",
         )
         return final_interval
 
@@ -457,11 +457,19 @@ class AlignmentMapper:
 
         Returns:
             A genomic interval
+
+        Raises:
+            HGVSInvalidIntervalError: Only one endpoint is a nested interval.
         """
         if strict_bounds is None:
             strict_bounds = global_config.mapping.strict_bounds
 
-        if isinstance(n_interval.start, Interval) and isinstance(n_interval.end, Interval):
+        start_is_interval = isinstance(n_interval.start, Interval)
+        end_is_interval = isinstance(n_interval.end, Interval)
+        if start_is_interval != end_is_interval:
+            msg = "Cannot map a transcript interval with only one nested endpoint"
+            raise HGVSInvalidIntervalError(msg)
+        if start_is_interval:
             return self._n_to_g_interval(n_interval, strict_bounds)
 
         # Get start and end positions
@@ -469,9 +477,9 @@ class AlignmentMapper:
 
         # Convert to zero-based coordinates
         frs = _hgvs_to_zbc(s.base)
-        start_offset = getattr(s, "offset", 0)
+        start_offset = cast(hgvs.location.BaseOffsetPosition, s).offset
         fre = _hgvs_to_zbc(e.base)
-        end_offset = getattr(e, "offset", 0)
+        end_offset = cast(hgvs.location.BaseOffsetPosition, e).offset
 
         # For reverse strand, transform coordinates before mapping
         if self.strand == -1:
@@ -502,48 +510,16 @@ class AlignmentMapper:
         gs = grs + start_offset
         ge = gre + end_offset
 
-        start: Interval | SimplePosition
-        end: Interval | SimplePosition
-        # Handle uncertain positions
-        if isinstance(n_interval.start, Interval):
-            start = hgvs.location.Interval(
-                start=hgvs.location.SimplePosition(gs, uncertain=False),
-                end=hgvs.location.SimplePosition(uncertain=False),
-                uncertain=True,
-            )
-        else:
-            start = hgvs.location.SimplePosition(gs, uncertain=False)
-
-        if isinstance(n_interval.end, Interval):
-            end = hgvs.location.Interval(
-                start=hgvs.location.SimplePosition(ge, uncertain=False),
-                end=hgvs.location.SimplePosition(uncertain=False),
-                uncertain=True,
-            )
-        else:
-            end = hgvs.location.SimplePosition(ge, uncertain=False)
-
-        if isinstance(start, Interval) and isinstance(end, Interval):
-            return hgvs.location.Interval(
-                start=start,
-                end=end,
-                uncertain=grs_cigar in {"D", "I"} or gre_cigar in {"D", "I"},
-            )
-
-        # For reverse strand, ensure start is less than or equal to end
-        if (
-            self.strand == -1
-            and isinstance(start, hgvs.location.SimplePosition)
-            and isinstance(end, hgvs.location.SimplePosition)
-            and start.base > end.base
-        ):
+        start = hgvs.location.SimplePosition(gs, uncertain=False)
+        end = hgvs.location.SimplePosition(ge, uncertain=False)
+        if self.strand == -1 and start.base > end.base:
             start, end = end, start
 
         # The returned interval would be uncertain when locating at alignment gaps
         return hgvs.location.Interval(
             start=start,
             end=end,
-            uncertain=grs_cigar in {"D", "I"} or gre_cigar in {"D", "I"},
+            uncertain=grs_cigar in "DI" or gre_cigar in "DI",
         )
 
     def n_to_c(
@@ -776,10 +752,10 @@ class AlignmentMapper:
 
         assert frs_end is not None
         assert fre_start is not None
-        ss_offset = getattr(start_start, "offset", 0)
-        se_offset = getattr(start_end, "offset", 0)
-        es_offset = getattr(end_start, "offset", 0)
-        ee_offset = getattr(end_end, "offset", 0)
+        ss_offset = cast(hgvs.location.BaseOffsetPosition, start_start).offset
+        se_offset = cast(hgvs.location.BaseOffsetPosition, start_end).offset
+        es_offset = cast(hgvs.location.BaseOffsetPosition, end_start).offset
+        ee_offset = cast(hgvs.location.BaseOffsetPosition, end_end).offset
         # For reverse strand, transform coordinates before mapping
         if self.strand == -1:
             # Store original values

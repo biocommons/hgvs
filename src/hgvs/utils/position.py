@@ -14,7 +14,8 @@ if TYPE_CHECKING:
 @overload
 def get_start_end(
     var: Interval | SimplePosition | BaseOffsetPosition, outer_confidence: bool = True
-) -> tuple[SimplePosition | BaseOffsetPosition, SimplePosition | BaseOffsetPosition]: ...
+) -> tuple[SimplePosition | BaseOffsetPosition, SimplePosition | BaseOffsetPosition]:
+    """Return the nucleotide positions of an interval or a single position."""
 
 
 @overload
@@ -23,7 +24,8 @@ def get_start_end(
 ) -> tuple[
     SimplePosition | BaseOffsetPosition | int | None,
     SimplePosition | BaseOffsetPosition | int | None,
-]: ...
+]:
+    """Return variant endpoints, amino acid bases, or missing positions."""
 
 
 def get_start_end(

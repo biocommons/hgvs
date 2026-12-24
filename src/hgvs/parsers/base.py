@@ -18,6 +18,15 @@ import hgvs.sequencevariant
 
 if TYPE_CHECKING:
     from hgvs.exceptions import HGVSParseError
+    from hgvs.hgvsposition import HGVSPosition
+    from hgvs.location import (
+        AAPosition,
+        BaseOffsetInterval,
+        BaseOffsetPosition,
+        Interval,
+        SimplePosition,
+    )
+    from hgvs.posedit import PosEdit
 
 #: ``grammar_fn`` value selecting the pyparsing grammar (``PyParsingParser``).
 PYPARSING_GRAMMAR = "__pyparsing__"
@@ -119,7 +128,41 @@ class Parser:
 
     """
 
-    parse_hgvs_variant: Callable[[str], hgvs.sequencevariant.SequenceVariant]
+    # The grammar installs these bound callables on each parser instance.
+    if TYPE_CHECKING:
+        parse_hgvs_variant: Callable[[str], hgvs.sequencevariant.SequenceVariant]
+        parse_hgvs_position: Callable[[str], HGVSPosition]
+        parse_c_variant: Callable[[str], hgvs.sequencevariant.SequenceVariant]
+        parse_c_hgvs_position: Callable[[str], HGVSPosition]
+        parse_c_posedit: Callable[[str], PosEdit]
+        parse_c_interval: Callable[[str], BaseOffsetInterval]
+        parse_c_pos: Callable[[str], BaseOffsetPosition]
+        parse_g_variant: Callable[[str], hgvs.sequencevariant.SequenceVariant]
+        parse_g_hgvs_position: Callable[[str], HGVSPosition]
+        parse_g_posedit: Callable[[str], PosEdit]
+        parse_g_interval: Callable[[str], Interval]
+        parse_g_pos: Callable[[str], SimplePosition]
+        parse_m_variant: Callable[[str], hgvs.sequencevariant.SequenceVariant]
+        parse_m_hgvs_position: Callable[[str], HGVSPosition]
+        parse_m_posedit: Callable[[str], PosEdit]
+        parse_m_interval: Callable[[str], Interval]
+        parse_m_pos: Callable[[str], SimplePosition]
+        parse_n_variant: Callable[[str], hgvs.sequencevariant.SequenceVariant]
+        parse_n_hgvs_position: Callable[[str], HGVSPosition]
+        parse_n_posedit: Callable[[str], PosEdit]
+        parse_n_interval: Callable[[str], BaseOffsetInterval]
+        parse_n_pos: Callable[[str], BaseOffsetPosition]
+        parse_p_variant: Callable[[str], hgvs.sequencevariant.SequenceVariant]
+        parse_p_hgvs_position: Callable[[str], HGVSPosition]
+        parse_p_posedit: Callable[[str], PosEdit | None]
+        parse_p_interval: Callable[[str], Interval]
+        parse_p_pos: Callable[[str], AAPosition]
+        parse_r_variant: Callable[[str], hgvs.sequencevariant.SequenceVariant]
+        parse_r_hgvs_position: Callable[[str], HGVSPosition]
+        parse_r_posedit: Callable[[str], PosEdit]
+        parse_r_interval: Callable[[str], Interval]
+        parse_r_pos: Callable[[str], BaseOffsetPosition]
+        parse_p_posedit_special: Callable[[str], PosEdit | None]
 
     def __new__(cls, grammar_fn: object = _UNSET_GRAMMAR_FN, **kwargs: Any) -> Parser:
         if cls is not Parser:

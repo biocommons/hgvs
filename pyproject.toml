@@ -92,9 +92,8 @@ Repository = "https://github.com/biocommons/hgvs/"
 [tool.coverage]
 
 [tool.coverage.report]
-exclude_lines = [
-    # Have to re-enable the standard pragma
-    "pragma: no cover",
+# Keep coverage.py's defaults for type-only blocks and overload stubs.
+exclude_also = [
 
     # Don't complain about missing debug-only code:
     "def __repr__",

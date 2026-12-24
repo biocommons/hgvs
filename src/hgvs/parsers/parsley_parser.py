@@ -47,7 +47,7 @@ class ParsleyParser(Parser):
             stacklevel=3,
         )
         bindings = {"hgvs": hgvs, "bioutils": bioutils, "copy": copy}
-        with Path(cast("str | PathLike[str]", grammar_fn)).open() as grammar_file:
+        with Path(cast(str | PathLike[str], grammar_fn)).open() as grammar_file:
             return parsley.makeGrammar(grammar_file.read(), bindings)
 
     def _translate_parse_error(self, s: str, exc: ometa.runtime.ParseError) -> HGVSParseError:
