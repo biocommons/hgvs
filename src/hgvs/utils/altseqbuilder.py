@@ -261,6 +261,13 @@ class AltSeqBuilder:
             len(self._var_c.posedit.edit.alt) if self._var_c.posedit.edit.alt is not None else 0
         )
         net_base_change = alt_length - ref_length
+        # A delins may spell out reference bases that it does not change. Without them, an
+        # interval that reaches the 3'UTR may turn out to end before it (#1006).
+        edit_stays_in_cds = (
+            ref is not None
+            and alt is not None
+            and start + self._trimmed_end(seq[start:end], alt) <= cds_stop
+        )
         cds_stop += net_base_change
 
         # incorporate the variant into the sequence (depending on the type)
@@ -280,6 +287,7 @@ class AltSeqBuilder:
         if (
             self._var_c.posedit.pos.start.datum == Datum.CDS_START
             and self._var_c.posedit.pos.end.datum == Datum.CDS_END
+            and not edit_stays_in_cds
         ):
             is_frameshift = True
         if alt and ref is None:
@@ -367,6 +375,21 @@ class AltSeqBuilder:
         """Incorporate repeat int sequence"""
         msg = f"hgvs c to p conversion does not support {self._var_c} type: repeats"
         raise NotImplementedError(msg)
+
+    @staticmethod
+    def _trimmed_end(ref, alt) -> int:
+        """Index in ref just past the last base that replacing ref with alt changes.
+
+        The bases shared at the start are set aside first, so that an edit that can
+        be placed at several positions gets the most 3' one, as in HGVS."""
+        start = 0
+        while start < min(len(ref), len(alt)) and ref[start] == alt[start]:
+            start += 1
+        end, alt_end = len(ref), len(alt)
+        while min(end, alt_end) > start and ref[end - 1] == alt[alt_end - 1]:
+            end -= 1
+            alt_end -= 1
+        return end
 
     def _stop_truncated_insert(
         self, seq, cds_start, insert_seq_idx, insert_len

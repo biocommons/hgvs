@@ -68,6 +68,23 @@ class Test_VariantMapper_Exceptions(unittest.TestCase):
                 var_p = self.vm.c_to_p(self.hp.parse_hgvs_variant(hgvs_c))
                 assert str(var_p) == expected
 
+    def test_c_to_p_delins_spelled_across_stop(self):
+        """A delins that reaches the 3'UTR only by spelling out unchanged bases is
+        described like the shorter variant inside the CDS (#1006)."""
+        cases = [
+            # c.1526C>A
+            ("NM_005356.5:c.1526_*1delinsATTGAG", "NP_005347.3:p.(Pro509His)"),
+            # c.1526delinsTTATGCA
+            ("NM_005356.5:c.1526_*1delinsTTATGCATTGAG", "NP_005347.3:p.(Pro509delinsLeuMetHis)"),
+            # controls: the frame shifts, or the stop codon is removed
+            ("NM_005356.5:c.1526_*1delinsACTTGAG", "NP_005347.3:p.(Pro509HisfsTer18)"),
+            ("NM_005356.5:c.1526_*1delinsATT", "NP_005347.3:p.(Pro509HisfsTer2)"),
+        ]
+        for hgvs_c, expected in cases:
+            with self.subTest(hgvs_c=hgvs_c):
+                var_p = self.vm.c_to_p(self.hp.parse_hgvs_variant(hgvs_c))
+                assert str(var_p) == expected
+
     def test_gcrp_invalid_input_type(self):
         hgvs_g = "NC_000007.13:g.36561662C>T"
         hgvs_c = "NM_001637.3:c.1582G>A"
