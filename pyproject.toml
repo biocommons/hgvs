@@ -147,6 +147,17 @@ pyyaml = "yaml"
 ruff = "ruff"
 ty = "ty"
 
+[tool.mypy]
+files = ["src/hgvs"]
+exclude = ["src/hgvs/parsers/generated/"]
+check_untyped_defs = true
+warn_unused_ignores = true
+
+# These dependencies ship without PEP 561 type information.
+[[tool.mypy.overrides]]
+module = ["bioutils.*", "biocommons.seqrepo.*", "ometa.*", "parsley", "uta_align.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 addopts = "--doctest-modules -m 'not extra and not network'"
 doctest_optionflags = [

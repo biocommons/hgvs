@@ -3,8 +3,15 @@ marks a function as deprecated.
 
 """
 
+from __future__ import annotations
+
 import collections
 import warnings
+from collections.abc import Callable
+from typing import ParamSpec, TypeVar
+
+P = ParamSpec("P")
+R = TypeVar("R")
 
 
 class deprecated:
@@ -25,17 +32,17 @@ class deprecated:
 
     """
 
-    def __init__(self, use_instead=None):
+    def __init__(self, use_instead: str | None = None) -> None:
         # only warn once per caller location and function
-        self.seen = collections.Counter()
+        self.seen: collections.Counter[tuple[str, str, int]] = collections.Counter()
         self.use_instead = use_instead
 
-    def __call__(self, func):
+    def __call__(self, func: Callable[P, R]) -> Callable[P, R]:
         msg = f"Call to deprecated function {func.__name__}"
         if self.use_instead:
             msg += "; use " + self.use_instead + " instead"
 
-        def wrapper(*args, **kwargs):
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
             fingerprint = (func.__name__, func.__code__.co_filename, func.__code__.co_firstlineno)
             if fingerprint not in self.seen:
                 warnings.warn_explicit(

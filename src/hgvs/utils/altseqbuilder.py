@@ -5,8 +5,11 @@ Used in hgvsc to hgvsp conversion.
 
 """
 
+from __future__ import annotations
+
 import logging
 import math
+from typing import TYPE_CHECKING, Never
 
 from bioutils.sequences import TranslationTable, reverse_complement, translate_cds
 
@@ -16,6 +19,10 @@ from hgvs.exceptions import HGVSError
 from ..edit import Dup, Inv, NARefAlt, Repeat
 from ..enums import Datum
 
+if TYPE_CHECKING:
+    from hgvs.sequencevariant import SequenceVariant
+    from hgvs.utils.reftranscriptdata import RefTranscriptData
+
 DBG = False
 
 _logger = logging.getLogger(__name__)
@@ -24,16 +31,16 @@ _logger = logging.getLogger(__name__)
 class AltTranscriptData:
     def __init__(
         self,
-        seq,
-        cds_start,
-        cds_stop,
-        is_frameshift,
-        variant_start_aa,
-        accession,
-        is_substitution=False,
-        is_ambiguous=False,
-        translation_table=TranslationTable.standard,
-    ):
+        seq: list[str] | str,
+        cds_start: int | None,
+        cds_stop: int | None,
+        is_frameshift: bool,
+        variant_start_aa: int | None,
+        accession: str,
+        is_substitution: bool = False,
+        is_ambiguous: bool = False,
+        translation_table: TranslationTable = TranslationTable.standard,
+    ) -> None:
         """Create a variant sequence using inputs from VariantInserter
         :param seq: DNA sequence wiith variant incorporated
         :type seq: str or list
@@ -58,8 +65,10 @@ class AltTranscriptData:
         if len(seq) > 0:
             if isinstance(seq, str):
                 seq = list(seq)
-            seq_cds = seq[cds_start - 1 :]
-            seq_cds = "".join(seq_cds)
+            if cds_start is None or cds_stop is None:
+                msg = "Translation requires coding sequence boundaries"
+                raise ValueError(msg)
+            seq_cds = "".join(seq[cds_start - 1 :])
             seq_aa = translate_cds(
                 seq_cds, full_codons=False, ter_symbol="X", translation_table=translation_table
             )
@@ -78,7 +87,7 @@ class AltTranscriptData:
         self.protein_accession = accession
         self.is_frameshift = is_frameshift
         self.variant_start_aa = variant_start_aa
-        self.frameshift_start = None
+        self.frameshift_start: int | None = None
         self.is_substitution = is_substitution
         self.is_ambiguous = is_ambiguous
 
@@ -90,7 +99,12 @@ class AltSeqBuilder:
     T_UTR = "three utr"
     WHOLE_GENE = "whole gene"
 
-    def __init__(self, var_c, transcript_data, translation_table=TranslationTable.standard):
+    def __init__(
+        self,
+        var_c: SequenceVariant,
+        transcript_data: RefTranscriptData,
+        translation_table: TranslationTable = TranslationTable.standard,
+    ) -> None:
         """Constructor
 
         :param var_c: representation of hgvs variant
@@ -108,7 +122,7 @@ class AltSeqBuilder:
         self._ref_has_multiple_stops = self._transcript_data.aa_sequence.count("*") > 1
         self._translation_table = translation_table
 
-    def build_altseq(self):
+    def build_altseq(self) -> list[AltTranscriptData]:
         """given a variant and a sequence, incorporate the variant and return the new sequence
 
         Data structure returned is analogous to the data structure used to return the variant sequence,
@@ -136,7 +150,7 @@ class AltSeqBuilder:
         variant_location = self.get_variant_region()
 
         if variant_location == self.EXON:
-            edit_type = type(self._var_c.posedit.edit)
+            edit_type: type | str = type(self._var_c.posedit.edit)
         elif variant_location in {self.INTRON, self.T_UTR}:
             edit_type = not_cds
         elif variant_location == self.F_UTR:
@@ -176,11 +190,11 @@ class AltSeqBuilder:
         return alt_data
 
     @property
-    def _boundary_region(self):
+    def _boundary_region(self) -> str:
         """Region classification for variants sitting exactly at an exon/intron boundary."""
         return self.INTRON if global_config.mapping.ins_at_boundary_is_intronic else self.EXON
 
-    def _is_at_boundary(self):
+    def _is_at_boundary(self) -> bool:
         """Return True if this ins/dup variant lies at an exon/intron boundary."""
         edit_type = self._var_c.posedit.edit.type
         pos = self._var_c.posedit.pos
@@ -202,7 +216,7 @@ class AltSeqBuilder:
             )
         return False
 
-    def get_variant_region(self):
+    def get_variant_region(self) -> str:
         """Categorize variant by location in transcript (5'utr, exon, intron, 3'utr)
 
         An ``ins`` or ``dup`` is a 3'UTR variant as soon as its end position lies
@@ -248,7 +262,7 @@ class AltSeqBuilder:
     #
     #     return (same_start and (pos_offset or neg_offset)) or (same_start_plus_1 and pm_offset)
 
-    def _incorporate_delins(self):
+    def _incorporate_delins(self) -> AltTranscriptData:
         """Incorporate delins"""
         seq, cds_start, cds_stop, start, end = self._setup_incorporate()
 
@@ -306,7 +320,7 @@ class AltSeqBuilder:
         )
         return alt_data
 
-    def _incorporate_dup(self):
+    def _incorporate_dup(self) -> AltTranscriptData:
         """Incorporate dup into sequence"""
         seq, cds_start, cds_stop, _start, end = self._setup_incorporate()
 
@@ -342,7 +356,7 @@ class AltSeqBuilder:
         )
         return alt_data
 
-    def _incorporate_inv(self):
+    def _incorporate_inv(self) -> AltTranscriptData:
         """Incorporate inv into sequence"""
         seq, cds_start, cds_stop, start, end = self._setup_incorporate()
 
@@ -363,13 +377,13 @@ class AltSeqBuilder:
         )
         return alt_data
 
-    def _incorporate_repeat(self):
+    def _incorporate_repeat(self) -> Never:
         """Incorporate repeat int sequence"""
         msg = f"hgvs c to p conversion does not support {self._var_c} type: repeats"
         raise NotImplementedError(msg)
 
     def _stop_truncated_insert(
-        self, seq, cds_start, insert_seq_idx, insert_len
+        self, seq: list[str], cds_start: int, insert_seq_idx: int, insert_len: int
     ) -> list[str] | None:
         """If the insert_len bases inserted into seq at insert_seq_idx contain a
         stop codon in the CDS reading frame, return the bases that should
@@ -390,7 +404,9 @@ class AltSeqBuilder:
         frame_offset = self._frame_offset(cds_start, insert_seq_idx)
         return seq[insert_seq_idx:stop_end] + seq[insert_seq_idx - frame_offset : insert_seq_idx]
 
-    def _find_insert_stop(self, seq, cds_start, insert_seq_idx, insert_len) -> int | None:
+    def _find_insert_stop(
+        self, seq: list[str], cds_start: int, insert_seq_idx: int, insert_len: int
+    ) -> int | None:
         """If translating the insert_len bases inserted into seq at
         insert_seq_idx in the CDS reading frame yields a stop codon, return the
         sequence index just past that stop, else None.
@@ -412,11 +428,11 @@ class AltSeqBuilder:
             return None
         return insert_seq_idx + (stop_aa_idx + 1) * 3 - frame_offset
 
-    def _frame_offset(self, cds_start, seq_idx) -> int:
+    def _frame_offset(self, cds_start: int, seq_idx: int) -> int:
         """Position of seq_idx within its codon in the CDS reading frame (0 to 2)."""
         return (seq_idx - (cds_start - 1)) % 3
 
-    def _setup_incorporate(self):
+    def _setup_incorporate(self) -> tuple[list[str], int, int, int, int]:
         """Helper to setup incorporate functions
         :return (transcript sequence, cds start [1-based], cds stop [1-based],
         cds start index in seq [inc, 0-based], cds end index in seq [excl, 0-based])
@@ -455,7 +471,7 @@ class AltSeqBuilder:
             )
         return seq, cds_start, cds_stop, start, end
 
-    def _create_alt_equals_ref_noncds(self):
+    def _create_alt_equals_ref_noncds(self) -> AltTranscriptData:
         """Create an alt seq that matches the reference (for non-cds variants)"""
         alt_data = AltTranscriptData(
             list(self._transcript_data.transcript_sequence),
@@ -469,7 +485,7 @@ class AltSeqBuilder:
         )
         return alt_data
 
-    def _create_no_protein(self):
+    def _create_no_protein(self) -> AltTranscriptData:
         """Create a no-protein result"""
         alt_data = AltTranscriptData(
             [],
@@ -483,7 +499,7 @@ class AltSeqBuilder:
         )
         return alt_data
 
-    def _get_frameshift_start(self, variant_data):
+    def _get_frameshift_start(self, variant_data: AltTranscriptData) -> AltTranscriptData:
         """Get starting position (AA ref index) of the last frameshift
         which affects the rest of the sequence, i.e. not offset by subsequent frameshifts
         :param variant_data: info on each variant

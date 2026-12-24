@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from bioutils.normalize import normalize
 from bioutils.sequences import aa1_to_aa3_lut
 
@@ -14,6 +18,11 @@ from hgvs.sequencevariant import SequenceVariant
 from hgvs.utils import altseq_to_hgvsp, altseqbuilder
 from hgvs.utils.reftranscriptdata import RefTranscriptData
 
+if TYPE_CHECKING:
+    from hgvs.alignmentmapper import AlignmentMapper
+    from hgvs.dataproviders.models import TranscriptExon
+    from hgvs.location import BaseOffsetPosition, Interval, SimplePosition
+
 
 class DataCompiler:
     """
@@ -29,9 +38,9 @@ class DataCompiler:
             Get the start, end, ref, alt details of a sequence variant.
         _get_exon_nr(tx_exons, genomic_pos) -> Tuple[int, str]:
             Determines the exon number and feature type (exon or intron) for a given genomic position.
-        _get_prot_alt(tx_ac: str, strand: int, reference_data, ref_base, c_interval) -> ProteinData:
+        _get_prot_alt(tx_ac: str, strand: int, reference_data, ref_base, c_interval) -> ProteinData | None:
             Retrieves the protein alteration data for a given transcript and coding interval.
-        data(var_g: SequenceVariant, var_c_or_n: SequenceVariant = None, display_start: int = None, display_end: int = None) -> VariantData:
+        data(var_g: SequenceVariant, var_c_or_n: SequenceVariant | None = None, display_start: int = None, display_end: int = None) -> VariantData:
             Takes a sequence variant and provides all the data needed for pretty printing. This is the main method of the class.
         _backfill_gap_in_ref(var_c_or_n, tx_seq, mapper, reference_data, pdata, cig, prev_c_pos, prev_n_pos):
             Fills in gaps in the reference sequence for regions that have been deleted.
@@ -39,7 +48,7 @@ class DataCompiler:
             Populates the PositionDetail object with nucleotide and coding information.
     """
 
-    def __init__(self, config: PrettyConfig):
+    def __init__(self, config: PrettyConfig) -> None:
         self.config = config
 
     def get_shuffled_variant(self, var_g: SequenceVariant, direction: int) -> VariantCoords:
@@ -53,7 +62,7 @@ class DataCompiler:
         else:
             shuffle_direction = "EXPAND"
 
-        chrom_seq = self.config.hdp.get_seq(var_g.ac)
+        chrom_seq = self.config.hdp.get_seq(var_g.require_ac())
 
         start, end, ref, alt = self.get_position_and_state(var_g)
 
@@ -74,7 +83,9 @@ class DataCompiler:
             shuffled_alleles[1],
         )
 
-    def _get_start_end(self, var):
+    def _get_start_end(
+        self, var: SequenceVariant
+    ) -> tuple[SimplePosition | BaseOffsetPosition, SimplePosition | BaseOffsetPosition]:
         if isinstance(var.posedit.pos.start, hgvs.location.Interval):
             s = var.posedit.pos.start.start
             if not s.base:
@@ -120,7 +131,7 @@ class DataCompiler:
                 start = sv.posedit.pos.start.base - 1
                 end = sv.posedit.pos.end.base
             if sv.posedit.edit.type == "identity":
-                alt = self.config.hdp.get_seq(sv.ac, start, end)
+                alt = self.config.hdp.get_seq(sv.require_ac(), start, end)
                 ref = alt
             else:
                 alt = sv.posedit.edit.alt or ""
@@ -128,7 +139,7 @@ class DataCompiler:
 
         elif sv.posedit.edit.type == "dup":
             dup_start, dup_end = self._get_start_end(sv)
-            ref = self.config.hdp.get_seq(sv.ac, dup_start.base - 1, dup_end.base)
+            ref = self.config.hdp.get_seq(sv.require_ac(), dup_start.base - 1, dup_end.base)
             alt = ref + ref
             start = dup_start.base - 1
             end = dup_end.base
@@ -139,7 +150,7 @@ class DataCompiler:
 
         return start, end, ref, alt
 
-    def _get_exon_nr(self, tx_exons, genomic_pos) -> tuple[int, str]:
+    def _get_exon_nr(self, tx_exons: list[TranscriptExon], genomic_pos: int) -> tuple[int, str]:
         i = -1
         for ex in tx_exons:
             i += 1
@@ -164,8 +175,13 @@ class DataCompiler:
         return (-1, "no-overlap")
 
     def _get_prot_alt(
-        self, tx_ac: str, strand: int, reference_data, ref_base, c_interval
-    ) -> ProteinData:
+        self,
+        tx_ac: str,
+        strand: int,
+        reference_data: RefTranscriptData,
+        ref_base: str | None,
+        c_interval: Interval,
+    ) -> ProteinData | None:
         edit = hgvs.edit.NARefAlt(ref=ref_base, alt=ref_base)
         var_c = hgvs.sequencevariant.SequenceVariant(
             ac=tx_ac, type="c", posedit=hgvs.posedit.PosEdit(c_interval, edit)
@@ -205,7 +221,7 @@ class DataCompiler:
     def data(
         self,
         var_g: SequenceVariant,
-        var_c_or_n: SequenceVariant = None,
+        var_c_or_n: SequenceVariant | None = None,
         display_start: int | None = None,
         display_end: int | None = None,
     ) -> VariantData:
@@ -240,9 +256,9 @@ class DataCompiler:
             seq_end = display_end
 
         # can't show transcript, since there is none.
-        tx_ac = var_c_or_n.ac if var_c_or_n is not None else ""
+        tx_ac = var_c_or_n.require_ac() if var_c_or_n is not None else ""
 
-        alt_ac = var_g.ac
+        alt_ac = var_g.require_ac()
         alt_aln_method = "splign"
 
         if tx_ac:
@@ -251,7 +267,7 @@ class DataCompiler:
         else:
             tx_exons = []
 
-        chrom_seq = self.config.hdp.get_seq(var_g.ac)
+        chrom_seq = self.config.hdp.get_seq(var_g.require_ac())
         disp_seq = chrom_seq[seq_start:seq_end]
 
         if tx_ac:
@@ -289,7 +305,7 @@ class DataCompiler:
 
             pdata.ref = chrom_seq[chromosome_pos - 1]
 
-            if not mapper:
+            if not mapper or var_c_or_n is None or mapper.cigarmapper is None:
                 continue
             try:
                 gr = chromosome_pos - mapper.gc_offset - 1
@@ -390,9 +406,7 @@ class DataCompiler:
             pd = reversed(position_details)
             position_details = list(pd)
 
-        is_rna = var_c_or_n and var_c_or_n.ac.startswith(
-            "NR_"
-        )  # not sure how to check this for ENSTs
+        is_rna = tx_ac.startswith("NR_")  # not sure how to check this for ENSTs
 
         vd = VariantData(
             seq_start,
@@ -415,15 +429,15 @@ class DataCompiler:
 
     def _backfill_gap_in_ref(
         self,
-        var_c_or_n,
-        tx_seq,
-        mapper,
-        reference_data,
-        pdata,
-        cig,
-        prev_c_pos,
-        prev_n_pos,
-    ):
+        var_c_or_n: SequenceVariant,
+        tx_seq: str,
+        mapper: AlignmentMapper,
+        reference_data: RefTranscriptData | None,
+        pdata: PositionDetail,
+        cig: str,
+        prev_c_pos: int,
+        prev_n_pos: int,
+    ) -> None:
         pdata.chromosome_pos = None
         pdata.ref = None
 
@@ -457,15 +471,15 @@ class DataCompiler:
 
     def _populate_with_n_c(
         self,
-        var_c_or_n,
-        tx_seq,
-        mapper,
-        reference_data,
-        pdata,
-        cig,
-        n_interval,
-        c_interval,
-    ):
+        var_c_or_n: SequenceVariant,
+        tx_seq: str,
+        mapper: AlignmentMapper,
+        reference_data: RefTranscriptData | None,
+        pdata: PositionDetail,
+        cig: str,
+        n_interval: Interval,
+        c_interval: Interval | None,
+    ) -> None:
         n_pos = int(n_interval.start.base)
 
         if c_interval:
@@ -476,7 +490,7 @@ class DataCompiler:
             c_pos = None
         # print(f"{n_interval} {c_pos} {c_interval.start.datum}")
         # set transcript_feature:
-        tx_ac = var_c_or_n.ac
+        tx_ac = var_c_or_n.require_ac()
 
         pdata.n_pos = n_pos
 
@@ -492,7 +506,7 @@ class DataCompiler:
             coding = False
 
         ref_base = pdata.ref
-        if coding:
+        if coding and c_interval is not None and reference_data is not None:
             if not ref_base or pdata.tx:
                 ref_base = pdata.tx
             prot_data = self._get_prot_alt(

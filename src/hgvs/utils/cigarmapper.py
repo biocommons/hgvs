@@ -15,6 +15,8 @@ The conceptual swap occurs in the _map function.
 
 """
 
+from __future__ import annotations
+
 import re
 
 from hgvs.exceptions import HGVSInvalidIntervalError
@@ -39,22 +41,24 @@ class CIGARMapper:
 
     """
 
-    def __init__(self, cigar):
+    def __init__(self, cigar: str) -> None:
         self.cigar = cigar
         self.ref_pos, self.tgt_pos, self.cigar_op = _parse_cigar(self.cigar)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"CIGARMapper(cigar='{self.cigar}')"
 
     @property
-    def ref_len(self):
+    def ref_len(self) -> int:
         return self.ref_pos[-1]
 
     @property
-    def tgt_len(self):
+    def tgt_len(self) -> int:
         return self.tgt_pos[-1]
 
-    def map_ref_to_tgt(self, pos, end, strict_bounds=True):
+    def map_ref_to_tgt(
+        self, pos: int, end: str, strict_bounds: bool | None = True
+    ) -> tuple[int, int, str]:
         return self._map(
             from_pos=self.ref_pos,
             to_pos=self.tgt_pos,
@@ -63,7 +67,9 @@ class CIGARMapper:
             strict_bounds=strict_bounds,
         )
 
-    def map_tgt_to_ref(self, pos, end, strict_bounds=True):
+    def map_tgt_to_ref(
+        self, pos: int, end: str, strict_bounds: bool | None = True
+    ) -> tuple[int, int, str]:
         return self._map(
             from_pos=self.tgt_pos,
             to_pos=self.ref_pos,
@@ -72,7 +78,9 @@ class CIGARMapper:
             strict_bounds=strict_bounds,
         )
 
-    def _map(self, from_pos, to_pos, pos, end, strict_bounds):
+    def _map(
+        self, from_pos: list[int], to_pos: list[int], pos: int, end: str, strict_bounds: bool | None
+    ) -> tuple[int, int, str]:
         """Map position between aligned segments
 
         Positions in this function are 0-based, base-counting.
@@ -108,7 +116,7 @@ class CIGARMapper:
         return mapped_pos, mapped_pos_offset, self.cigar_op[pos_i]
 
 
-def _parse_cigar(cigar):
+def _parse_cigar(cigar: str) -> tuple[list[int], list[int], list[str]]:
     """For a given CIGAR string, return the start positions of each
     aligned segment in ref and tgt, and a list of CIGAR operators.
 
@@ -121,9 +129,9 @@ def _parse_cigar(cigar):
     ces = [m.groupdict() for m in cigar_re.finditer(cigar)]
     cigar_len = len(ces)
 
-    ref_pos = [None] * cigar_len
-    tgt_pos = [None] * cigar_len
-    cigar_op = [None] * cigar_len
+    ref_pos = [0] * cigar_len
+    tgt_pos = [0] * cigar_len
+    cigar_op = [""] * cigar_len
     ref_cur = tgt_cur = 0
     for i, ce in enumerate(ces):
         ref_pos[i] = ref_cur

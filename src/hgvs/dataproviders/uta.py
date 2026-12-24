@@ -3,14 +3,18 @@
 
 """
 
+from __future__ import annotations
+
 import contextlib
 import inspect
 import logging
 import os
 import re
 import weakref
+from collections.abc import Iterator, Mapping
+from os import PathLike
 from pathlib import Path
-from typing import ClassVar
+from typing import Any, Self
 from urllib import parse as urlparse
 
 import psycopg
@@ -36,7 +40,7 @@ from .seqfetcher import SeqFetcher
 _logger = logging.getLogger(__name__)
 
 
-def _stage_from_version(version):
+def _stage_from_version(version: str) -> str:
     """return "prd", "stg", or "dev" for the given version string.  A value is always returned"""
     if version:
         m = re.match(r"^(?P<xyz>\d+\.\d+\.\d+)(?P<extra>.*)", version)
@@ -45,7 +49,7 @@ def _stage_from_version(version):
     return "dev"
 
 
-def _get_uta_db_url():
+def _get_uta_db_url() -> str:
     """returns UTA DB URL based on environment variables and code version
 
     * if UTA_DB_URL is set, use that
@@ -61,18 +65,18 @@ def _get_uta_db_url():
     if "_UTA_URL_KEY" in os.environ:
         url_key = os.environ["_UTA_URL_KEY"]
     else:
-        sdlc = _stage_from_version(hgvs.__version__)
+        sdlc = _stage_from_version(hgvs.__version__ or "")
         url_key = f"public_{sdlc}"
     return hgvs.global_config["uta"][url_key]
 
 
 def connect(
-    db_url=None,
-    pooling=hgvs.global_config.uta.pooling,
-    application_name=None,
-    mode=None,
-    cache=None,
-):
+    db_url: str | None = None,
+    pooling: bool = hgvs.global_config.uta.pooling,
+    application_name: str | None = None,
+    mode: str | None = None,
+    cache: str | PathLike[str] | None = None,
+) -> UTA_postgresql:
     """Connect to a UTA database instance and return a UTA interface instance.
 
     :param db_url: URL for database connection. Credentials must be URL-encoded if they contain special characters
@@ -127,9 +131,23 @@ def connect(
 
 
 class UTABase(Interface):
+    url: ParseResult
+    application_name: str | None
     required_version = "1.1"
 
-    _queries: ClassVar[dict] = {
+    def _connect(self) -> None:
+        """Connect to the backend before checking the schema."""
+        raise NotImplementedError
+
+    def _get_cursor(self, n_retries: int = 1) -> contextlib.AbstractContextManager[Any]:
+        """Open a database cursor.
+
+        :param n_retries: Number of reconnection attempts.
+        :return: A context manager that closes the cursor on exit.
+        """
+        raise NotImplementedError
+
+    _queries: dict[str, str] = {  # noqa: RUF012  # Each connection replaces this template.
         "acs_for_protein_md5": """
             select ac
             from seq_anno
@@ -189,25 +207,27 @@ class UTABase(Interface):
             """,
     }
 
-    def __init__(self, url, mode=None, cache=None):
+    def __init__(
+        self, url: ParseResult, mode: str | None = None, cache: str | PathLike[str] | None = None
+    ) -> None:
         self.url = url
         self.seqfetcher = SeqFetcher()
         if mode != "run":
             self._connect()
         super().__init__(mode, cache)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return (
             f"{type(self).__name__} <data_version:{self.data_version()}; schema_version:{self.schema_version()}; application_name={self.application_name};"
             f" url={self.url}; sequences-from={self.sequence_source()}>"
         )
 
-    def _fetchone(self, sql, *args):
+    def _fetchone(self, sql: str, *args: Any) -> Mapping[str, Any] | None:
         with self._get_cursor() as cur:
             cur.execute(sql, *args)
             return cur.fetchone()
 
-    def _fetchall(self, sql, *args):
+    def _fetchall(self, sql: str, *args: Any) -> list[Mapping[str, Any]]:
         with self._get_cursor() as cur:
             cur.execute(sql, *args)
             return cur.fetchall()
@@ -215,14 +235,18 @@ class UTABase(Interface):
     ############################################################################
     # Queries
 
-    def data_version(self):
+    def data_version(self) -> str | None:
         return self.url.schema
 
-    def schema_version(self):
-        return self._fetchone("select * from meta where key = 'schema_version'")["value"]
+    def schema_version(self) -> str:
+        row = self._fetchone("select * from meta where key = 'schema_version'")
+        if row is None:
+            msg = "UTA schema version not found"
+            raise HGVSError(msg)
+        return row["value"]
 
     @staticmethod
-    def sequence_source():
+    def sequence_source() -> str:
         seqrepo_dir = os.environ.get("HGVS_SEQREPO_DIR")
         seqrepo_url = os.environ.get("HGVS_SEQREPO_URL")
         if seqrepo_dir:
@@ -231,10 +255,10 @@ class UTABase(Interface):
             return seqrepo_url
         return "seqfetcher"
 
-    def get_seq(self, ac, start_i=None, end_i=None):
+    def get_seq(self, ac: str, start_i: int | None = None, end_i: int | None = None) -> str:
         return self.seqfetcher.fetch_seq(ac, start_i, end_i)
 
-    def get_acs_for_protein_seq(self, seq):
+    def get_acs_for_protein_seq(self, seq: str) -> list[str]:
         """
         returns a list of protein accessions for a given sequence.  The
         list is guaranteed to contain at least one element with the
@@ -524,7 +548,7 @@ class UTABase(Interface):
             for row in rows
         ]
 
-    def get_pro_ac_for_tx_ac(self, tx_ac):
+    def get_pro_ac_for_tx_ac(self, tx_ac: str) -> str | None:
         """Return the (single) associated protein accession for a given transcript
         accession, or None if not found."""
 
@@ -534,7 +558,7 @@ class UTABase(Interface):
         except IndexError:
             return None
 
-    def get_assembly_map(self, assembly_name):
+    def get_assembly_map(self, assembly_name: str) -> dict[str, str]:
         """return a list of accessions for the specified assembly name (e.g., GRCh38.p5)"""
         return make_ac_name_map(assembly_name)
 
@@ -542,47 +566,47 @@ class UTABase(Interface):
 class UTA_postgresql(UTABase):
     def __init__(
         self,
-        url,
-        pooling=hgvs.global_config.uta.pooling,
-        application_name=None,
-        mode=None,
-        cache=None,
-    ):
+        url: ParseResult,
+        pooling: bool = hgvs.global_config.uta.pooling,
+        application_name: str | None = None,
+        mode: str | None = None,
+        cache: str | PathLike[str] | None = None,
+    ) -> None:
         if url.schema is None:
             msg = f"No schema name provided in {url}"
             raise HGVSError(msg)
         self.application_name = application_name
         self.pooling = pooling
-        self._conn = None
-        self._pool = None
+        self._conn: psycopg.Connection | None = None
+        self._pool: ConnectionPool | None = None
         # If we're using connection pooling, track the set of DB
         # connections we've seen; on first use we set the schema
         # search path. Use weak references to avoid keeping connection
         # objects alive unnecessarily.
-        self._conns_seen = weakref.WeakSet()
+        self._conns_seen: weakref.WeakSet[psycopg.Connection] = weakref.WeakSet()
         super().__init__(url, mode, cache)
 
-    def __del__(self):
+    def __del__(self) -> None:
         self.close()
 
-    def close(self):
+    def close(self) -> None:
         if self.pooling:
             if self._pool is not None:
                 self._pool.close()
         elif self._conn is not None:
             self._conn.close()
 
-    def _connect(self):
+    def _connect(self) -> None:
         if self.application_name is None:
             st = inspect.stack()
             self.application_name = Path(st[-1][1]).name
-        conn_args = {
+        conn_args: dict[str, Any] = {
             "host": self.url.hostname,
             "port": self.url.port,
             "dbname": self.url.database,
             "user": None if self.url.username is None else urlparse.unquote(self.url.username),
             "password": None if self.url.password is None else urlparse.unquote(self.url.password),
-            "application_name": self.application_name + "/" + hgvs.__version__,
+            "application_name": self.application_name + "/" + (hgvs.__version__ or "unknown"),
         }
         if self.pooling:
             _logger.info("Using UTA ConnectionPool")
@@ -604,18 +628,18 @@ class UTA_postgresql(UTABase):
         # remap sqlite's ? placeholders to psycopg's %s
         self._queries = {k: v.replace("?", "%s") for k, v in self._queries.items()}
 
-    def _ensure_schema_exists(self):
+    def _ensure_schema_exists(self) -> None:
         # N.B. On AWS RDS, information_schema.schemata always returns zero rows
         r = self._fetchone(
             "select exists(SELECT 1 FROM pg_namespace WHERE nspname = %s)", [self.url.schema]
         )
-        if r["exists"]:
+        if r and r["exists"]:
             return
         msg = f"specified schema ({self.url.schema}) does not exist (url={self.url})"
         raise HGVSDataNotAvailableError(msg)
 
     @contextlib.contextmanager
-    def _get_cursor(self, n_retries=1):
+    def _get_cursor(self, n_retries: int = 1) -> Iterator[Any]:
         """Returns a context manager for obtained from a single or pooled
         connection, and sets the PostgreSQL search_path to the schema
         specified in the connection URL.
@@ -633,25 +657,31 @@ class UTA_postgresql(UTABase):
 
         """
 
+        pool = self._pool if self.pooling else None
         n_tries_rem = n_retries + 1
         while n_tries_rem > 0:
+            conn = None
             try:
-                conn = self._pool.getconn() if self.pooling else self._conn
+                conn = pool.getconn() if pool is not None else self._conn
+                if conn is None:
+                    msg = "UTA connection is unavailable"
+                    raise HGVSError(msg)
 
                 # autocommit=True obviates closing explicitly
                 conn.autocommit = True
 
                 cur = conn.cursor(row_factory=psycopg.rows.dict_row)
-                if self.pooling and conn not in self._conns_seen:
+                if pool is not None and conn not in self._conns_seen:
                     # this might be a new connection, in which case we
                     # need to set the search path
                     self._set_search_path(cur)
                     self._conns_seen.add(conn)
             except psycopg.OperationalError:
                 _logger.warning("Lost connection to %s; attempting reconnect", self.url)
-                if self.pooling:
-                    self._pool.putconn(conn)
-                    _logger.warning("Put away pool connection from %s", self.url)
+                if pool is not None:
+                    if conn is not None:
+                        pool.putconn(conn)
+                        _logger.warning("Put away pool connection from %s", self.url)
                 else:
                     self._connect()
                     _logger.warning("Reconnected to %s", self.url)
@@ -670,10 +700,10 @@ class UTA_postgresql(UTABase):
         finally:
             # contextmanager executes these when context exits
             cur.close()
-            if self.pooling:
-                self._pool.putconn(conn)
+            if pool is not None:
+                pool.putconn(conn)
 
-    def _set_search_path(self, cur):
+    def _set_search_path(self, cur: Any) -> None:
         cur.execute(f"set search_path = {self.url.schema},public;")
 
 
@@ -686,24 +716,24 @@ class ParseResult(urlparse.ParseResult):
 
     """
 
-    def __new__(cls, pr):
-        return super().__new__(cls, *pr)
+    def __new__(cls, pr: urlparse.ParseResult) -> Self:
+        return tuple.__new__(cls, pr)
 
     @property
-    def database(self):
+    def database(self) -> str | None:
         path_elems = self.path.split("/")
         return path_elems[1] if len(path_elems) > 1 else None
 
     @property
-    def schema(self):
+    def schema(self) -> str | None:
         path_elems = self.path.split("/")
         return path_elems[2] if len(path_elems) > _SCHEMA_PATH_ELEM_COUNT else None
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.geturl()
 
 
-def _parse_url(db_url):
+def _parse_url(db_url: str) -> ParseResult:
     """parse database connection urls into components
 
     UTA database connection URLs follow that of SQLAlchemy, except

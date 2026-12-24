@@ -7,10 +7,17 @@ dependencies and parsing internals stay isolated in their own module and are
 only imported when that backend is actually selected.
 """
 
+from __future__ import annotations
+
 import logging
 import re
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 import hgvs.sequencevariant
+
+if TYPE_CHECKING:
+    from hgvs.exceptions import HGVSParseError
 
 #: ``grammar_fn`` value selecting the pyparsing grammar (``PyParsingParser``).
 PYPARSING_GRAMMAR = "__pyparsing__"
@@ -112,7 +119,9 @@ class Parser:
 
     """
 
-    def __new__(cls, grammar_fn=_UNSET_GRAMMAR_FN, **kwargs):
+    parse_hgvs_variant: Callable[[str], hgvs.sequencevariant.SequenceVariant]
+
+    def __new__(cls, grammar_fn: object = _UNSET_GRAMMAR_FN, **kwargs: Any) -> Parser:
         if cls is not Parser:
             # A backend subclass (or a further subclass of one) was
             # constructed directly -- don't re-dispatch.
@@ -134,23 +143,28 @@ class Parser:
 
         return super().__new__(ParsleyParser)
 
-    def __init__(self, grammar_fn=_UNSET_GRAMMAR_FN, expose_all_rules=False):
+    def __init__(
+        self, grammar_fn: object = _UNSET_GRAMMAR_FN, expose_all_rules: bool = False
+    ) -> None:
         self._logger = logging.getLogger(__name__)
         self._grammar = self._build_grammar(grammar_fn)
         self._expose_rule_functions(expose_all_rules)
 
-    def _build_grammar(self, grammar_fn):
+    def _build_grammar(self, grammar_fn: object) -> Any:
         """Build and return the backend-specific grammar object. Implemented by subclasses."""
         raise NotImplementedError
 
     #: The backend-native exception type raised on a parse failure. Set by subclasses.
-    _parse_error_cls = None
+    if TYPE_CHECKING:
+        _parse_error_cls: type[Exception]
+    else:
+        _parse_error_cls = None
 
-    def _translate_parse_error(self, s, exc):
+    def _translate_parse_error(self, s: str, exc: Any) -> HGVSParseError:
         """Translate a backend-native parse exception into HGVSParseError. Implemented by subclasses."""
         raise NotImplementedError
 
-    def parse(self, v) -> hgvs.sequencevariant.SequenceVariant:
+    def parse(self, v: str) -> hgvs.sequencevariant.SequenceVariant:
         """parse HGVS variant `v`, returning a SequenceVariant
 
         :param str v: an HGVS-formatted variant as a string
@@ -159,7 +173,7 @@ class Parser:
         """
         return self.parse_hgvs_variant(v)
 
-    def _expose_rule_functions(self, expose_all_rules=False):
+    def _expose_rule_functions(self, expose_all_rules: bool = False) -> None:
         """add parse functions for public grammar rules
 
         Defines a function for each public grammar rule, based on
@@ -170,10 +184,10 @@ class Parser:
 
         """
 
-        def make_parse_rule_function(rule_name):
+        def make_parse_rule_function(rule_name: str) -> Callable[[str], Any]:
             "builds a wrapper function that parses a string with the specified rule"
 
-            def rule_fxn(s):
+            def rule_fxn(s: str) -> Any:
                 try:
                     return self._grammar(s).__getattr__(rule_name)()
                 except self._parse_error_cls as exc:

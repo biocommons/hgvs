@@ -25,7 +25,10 @@ The AlignmentMapper class is at the heart of mapping between aligned sequences.
 #    g.   ... 123   124   125   126   127   128   129   130   131   132   133 ...
 #
 
+from __future__ import annotations
+
 import math
+from typing import TYPE_CHECKING
 
 from bioutils.coordinates import strand_int_to_pm
 
@@ -43,15 +46,19 @@ from hgvs.utils import build_tx_cigar
 from hgvs.utils.cigarmapper import CIGARMapper
 from hgvs.utils.position import get_start_end
 
+if TYPE_CHECKING:
+    from hgvs.dataproviders.interface import Interface
+    from hgvs.location import BaseOffsetPosition, SimplePosition
 
-def _zbc_to_hgvs(i: int):
+
+def _zbc_to_hgvs(i: int) -> int:
     """Convert zero-based coordinate to hgvs (1 based, missing zero)"""
     if i >= 0:
         i += 1
     return i
 
 
-def _hgvs_to_zbc(i: int):
+def _hgvs_to_zbc(i: int) -> int:
     """Convert hgvs (1 based, missing zero)"""
     if i >= 1:
         i -= 1
@@ -84,7 +91,7 @@ class AlignmentMapper:
         "tx_ac",
     )
 
-    def __init__(self, hdp, tx_ac, alt_ac, alt_aln_method):
+    def __init__(self, hdp: Interface, tx_ac: str, alt_ac: str, alt_aln_method: str) -> None:
         self.tx_ac = tx_ac
         self.alt_ac = alt_ac
         self.alt_aln_method = alt_aln_method
@@ -112,7 +119,8 @@ class AlignmentMapper:
             self.cds_end_i = tx_info.cds_end_i
 
             cigar = build_tx_cigar(tx_exons, self.strand)
-            self.cigarmapper = CIGARMapper(cigar)
+            assert cigar is not None
+            self.cigarmapper: CIGARMapper | None = CIGARMapper(cigar)
             self.tgt_len = self.cigarmapper.tgt_len
 
         else:
@@ -127,13 +135,15 @@ class AlignmentMapper:
             "CDS start and end must both be defined or neither defined"
         )
 
-    def __str__(self):
+    def __str__(self) -> str:
         return (
             f"{self.__class__.__name__}: {self.tx_ac} ~ {self.alt_ac} ~ {self.alt_aln_method}; "
             f"{strand_int_to_pm(self.strand)} strand; offset={self.gc_offset}"
         )
 
-    def _extract_genomic_position(self, interval_part, is_start: bool) -> int | Interval:
+    def _extract_genomic_position(
+        self, interval_part: SimplePosition | BaseOffsetPosition | Interval, is_start: bool
+    ) -> int:
         """Extract genomic position from an interval part (start or end).
 
         Args:
@@ -165,11 +175,13 @@ class AlignmentMapper:
         # Simple position
         return interval_part.base - 1 - self.gc_offset
 
-    def _get_start_end(self, var):
-        """Get start and end positions from the variant.
+    def _get_start_end(
+        self, var: Interval | SimplePosition | BaseOffsetPosition
+    ) -> tuple[SimplePosition | BaseOffsetPosition, SimplePosition | BaseOffsetPosition]:
+        """Get both endpoints of a nucleotide interval.
 
         Args:
-            var: A variant object with posedit.pos attribute
+            var: An interval or a single nucleotide position.
 
         Returns:
             tuple: (start_position, end_position) where positions can be SimplePosition or BaseOffsetPosition
@@ -178,14 +190,14 @@ class AlignmentMapper:
 
     def _create_base_offset_interval(
         self,
-        start_pos,
-        start_offset,
-        start_cigar,
-        end_pos,
-        end_offset,
-        end_cigar,
-        uncertain,
-    ):
+        start_pos: int | None,
+        start_offset: int,
+        start_cigar: str | None,
+        end_pos: int | None,
+        end_offset: int,
+        end_cigar: str | None,
+        uncertain: bool,
+    ) -> BaseOffsetInterval:
         """Create a BaseOffsetInterval from position data.
 
         Args:
@@ -206,7 +218,7 @@ class AlignmentMapper:
                 base=_zbc_to_hgvs(start_pos),
                 offset=start_offset,
                 datum=Datum.SEQ_START,
-                uncertain=start_cigar in "DI",
+                uncertain=start_cigar in {"D", "I"},
             )
         else:
             start = hgvs.location.BaseOffsetPosition(
@@ -221,7 +233,7 @@ class AlignmentMapper:
                 base=_zbc_to_hgvs(end_pos),
                 offset=end_offset,
                 datum=Datum.SEQ_START,
-                uncertain=end_cigar in "DI",
+                uncertain=end_cigar in {"D", "I"},
             )
         else:
             end = hgvs.location.BaseOffsetPosition(
@@ -237,9 +249,7 @@ class AlignmentMapper:
             uncertain=uncertain,
         )
 
-    def _g_to_n_interval(
-        self, g_interval: Interval, strict_bounds: bool | None = None
-    ) -> BaseOffsetInterval:
+    def _g_to_n_interval(self, g_interval: Interval, strict_bounds: bool | None = None) -> Interval:
         """Convert a genomic (g.) interval to a transcript cDNA (n.) interval.
 
         This method handles cases where both start and end of the input interval are themselves intervals.
@@ -262,7 +272,11 @@ class AlignmentMapper:
         gre_start = end_start.base - 1 - self.gc_offset
         gre_end = None if not end_end.base else end_end.base - 1 - self.gc_offset
 
+        assert self.cigarmapper is not None
         # Map genomic positions to transcript positions
+        n_start_end: int | None
+        n_end_start: int | None
+        n_end_start_cigar: str | None
         if grs_start:
             (
                 n_start_start,
@@ -372,7 +386,7 @@ class AlignmentMapper:
             uncertain=g_interval.uncertain,
         )
 
-    def g_to_n(self, g_interval: Interval, strict_bounds: bool | None = None) -> BaseOffsetInterval:
+    def g_to_n(self, g_interval: Interval, strict_bounds: bool | None = None) -> Interval:
         """convert a genomic (g.) interval to a transcript cDNA (n.) interval"""
 
         if strict_bounds is None:
@@ -390,6 +404,7 @@ class AlignmentMapper:
         grs = self._extract_genomic_position(g_interval.start, True)
         gre = self._extract_genomic_position(g_interval.end, False)
 
+        assert self.cigarmapper is not None
         forward_rna_start, forward_rna_start_offset, forward_rna_start_cigar = (
             self.cigarmapper.map_ref_to_tgt(pos=grs, end="start", strict_bounds=strict_bounds)
         )
@@ -429,7 +444,7 @@ class AlignmentMapper:
         final_interval = hgvs.location.BaseOffsetInterval(
             start=start,
             end=end,
-            uncertain=forward_rna_start_cigar in "DI" or forward_rna_end_cigar in "DI",
+            uncertain=forward_rna_start_cigar in {"D", "I"} or forward_rna_end_cigar in {"D", "I"},
         )
         return final_interval
 
@@ -454,9 +469,9 @@ class AlignmentMapper:
 
         # Convert to zero-based coordinates
         frs = _hgvs_to_zbc(s.base)
-        start_offset = s.offset
+        start_offset = getattr(s, "offset", 0)
         fre = _hgvs_to_zbc(e.base)
-        end_offset = e.offset
+        end_offset = getattr(e, "offset", 0)
 
         # For reverse strand, transform coordinates before mapping
         if self.strand == -1:
@@ -473,6 +488,7 @@ class AlignmentMapper:
             end_offset = -orig_start_offset
 
         # Map transcript positions to genomic positions
+        assert self.cigarmapper is not None
         grs, _, grs_cigar = self.cigarmapper.map_tgt_to_ref(
             pos=frs, end="start", strict_bounds=strict_bounds
         )
@@ -486,6 +502,8 @@ class AlignmentMapper:
         gs = grs + start_offset
         ge = gre + end_offset
 
+        start: Interval | SimplePosition
+        end: Interval | SimplePosition
         # Handle uncertain positions
         if isinstance(n_interval.start, Interval):
             start = hgvs.location.Interval(
@@ -509,25 +527,30 @@ class AlignmentMapper:
             return hgvs.location.Interval(
                 start=start,
                 end=end,
-                uncertain=grs_cigar in "DI" or gre_cigar in "DI",
+                uncertain=grs_cigar in {"D", "I"} or gre_cigar in {"D", "I"},
             )
 
         # For reverse strand, ensure start is less than or equal to end
-        if self.strand == -1 and start.base > end.base:
+        if (
+            self.strand == -1
+            and isinstance(start, hgvs.location.SimplePosition)
+            and isinstance(end, hgvs.location.SimplePosition)
+            and start.base > end.base
+        ):
             start, end = end, start
 
         # The returned interval would be uncertain when locating at alignment gaps
         return hgvs.location.Interval(
             start=start,
             end=end,
-            uncertain=grs_cigar in "DI" or gre_cigar in "DI",
+            uncertain=grs_cigar in {"D", "I"} or gre_cigar in {"D", "I"},
         )
 
     def n_to_c(
         self,
         n_interval: Interval,
         strict_bounds: bool | None = None,
-    ):
+    ) -> Interval:
         """convert a transcript cDNA (n.) interval to a transcript CDS (c.) interval"""
 
         if strict_bounds is None:
@@ -553,7 +576,7 @@ class AlignmentMapper:
             msg = "The given coordinate is outside the bounds of the reference sequence."
             raise HGVSInvalidIntervalError(msg)
 
-        def pos_n_to_c(pos) -> hgvs.location.BaseOffsetPosition:
+        def pos_n_to_c(pos: BaseOffsetPosition) -> hgvs.location.BaseOffsetPosition:
             if pos.base <= self.cds_start_i:
                 c = pos.base - self.cds_start_i - (1 if pos.base > 0 else 0)
                 c_datum = Datum.CDS_START
@@ -589,6 +612,9 @@ class AlignmentMapper:
                 uncertain=interval.uncertain,
             )
 
+        c_start: BaseOffsetInterval | BaseOffsetPosition
+        c_end: BaseOffsetInterval | BaseOffsetPosition
+        c_interval: Interval
         baseoffset = True
         if isinstance(n_interval.start, Interval):
             c_start = _interval_n_to_c(n_interval.start)
@@ -617,7 +643,7 @@ class AlignmentMapper:
             )
         return c_interval
 
-    def c_to_n(self, c_interval, strict_bounds=None):
+    def c_to_n(self, c_interval: Interval, strict_bounds: bool | None = None) -> Interval:
         """convert a transcript CDS (c.) interval to a transcript cDNA (n.) interval"""
 
         if strict_bounds is None:
@@ -627,7 +653,7 @@ class AlignmentMapper:
             msg = f"CDS is undefined for {self.tx_ac}; this accession appears to be for a non-coding transcript"
             raise HGVSUsageError(msg)
 
-        def pos_c_to_n(pos):
+        def pos_c_to_n(pos: BaseOffsetPosition) -> BaseOffsetPosition:
             if not pos or not pos.base:
                 return hgvs.location.BaseOffsetPosition(base=None, datum=Datum.SEQ_START)
 
@@ -663,6 +689,9 @@ class AlignmentMapper:
                 uncertain=interval.uncertain,
             )
 
+        n_start: BaseOffsetInterval | BaseOffsetPosition
+        n_end: BaseOffsetInterval | BaseOffsetPosition
+        n_interval: Interval
         baseoffset = True
         if isinstance(c_interval.start, Interval):
             n_start = _interval_c_to_n(c_interval.start)
@@ -690,30 +719,31 @@ class AlignmentMapper:
             )
         return n_interval
 
-    def g_to_c(self, g_interval, strict_bounds: bool | None = None):
+    def g_to_c(self, g_interval: Interval, strict_bounds: bool | None = None) -> Interval:
         """convert a genomic (g.) interval to a transcript CDS (c.) interval"""
         var_n = self.g_to_n(g_interval)
         return self.n_to_c(var_n, strict_bounds=strict_bounds)
 
-    def c_to_g(self, c_interval, strict_bounds=None):
+    def c_to_g(self, c_interval: Interval, strict_bounds: bool | None = None) -> Interval:
         """convert a transcript CDS (c.) interval to a genomic (g.) interval"""
 
         var_n = self.c_to_n(c_interval)
         return self.n_to_g(var_n, strict_bounds=strict_bounds)
 
     @property
-    def is_coding_transcript(self):
+    def is_coding_transcript(self) -> bool:
         if (self.cds_start_i is not None) ^ (self.cds_end_i is not None):
             msg = f"{self.tx_ac}: CDS start_i and end_i must be both defined or both undefined"
             raise HGVSError(msg)
         return self.cds_start_i is not None
 
-    def g_interval_is_inbounds(self, ival):
+    def g_interval_is_inbounds(self, ival: Interval) -> bool:
         grs = ival.start.base - 1 - self.gc_offset
         gre = ival.end.base - 1 - self.gc_offset
+        assert self.cigarmapper is not None
         return grs >= 0 and gre <= self.cigarmapper.ref_len
 
-    def fix_offset(self, pos):
+    def fix_offset(self, pos: int | SimplePosition | BaseOffsetPosition) -> int | None:
         if isinstance(pos, int):
             return pos
         if not pos.base:
@@ -744,10 +774,12 @@ class AlignmentMapper:
         fre_start = self.fix_offset(end_start)
         fre_end = self.fix_offset(end_end)
 
-        ss_offset = start_start.offset
-        se_offset = start_end.offset
-        es_offset = end_start.offset
-        ee_offset = end_end.offset
+        assert frs_end is not None
+        assert fre_start is not None
+        ss_offset = getattr(start_start, "offset", 0)
+        se_offset = getattr(start_end, "offset", 0)
+        es_offset = getattr(end_start, "offset", 0)
+        ee_offset = getattr(end_end, "offset", 0)
         # For reverse strand, transform coordinates before mapping
         if self.strand == -1:
             # Store original values
@@ -774,6 +806,7 @@ class AlignmentMapper:
         right_boundary_out_of_bounds = False
 
         # Map transcript positions to genomic positions
+        assert self.cigarmapper is not None
         if frs_start is not None:
             grs_start, _, grs_start_cigar = self.cigarmapper.map_tgt_to_ref(
                 pos=frs_start, end="start", strict_bounds=strict_bounds
@@ -790,7 +823,7 @@ class AlignmentMapper:
             grs_end = None
             grs_end_cigar = None
 
-        # is gre_start ever None?
+        gre_start: int | None
         gre_start, _, gre_start_cigar = self.cigarmapper.map_tgt_to_ref(
             pos=fre_start, end="start", strict_bounds=strict_bounds
         )
@@ -804,6 +837,8 @@ class AlignmentMapper:
 
         # Add offset to get final genomic positions
         if self.strand == -1:
+            grs_orig_start: float
+            grs_orig_end: float
             if gre_start is not None:
                 gre_orig_start = gre_start + self.gc_offset + 1 - es_offset
             else:
@@ -824,9 +859,9 @@ class AlignmentMapper:
             all_positions.sort()
 
             # Convert sentinel values back to None
-            all_positions = [None if x == -1 or x >= math.inf else x for x in all_positions]
-
-            grs_start, grs_end, gre_start, gre_end = all_positions
+            grs_start, grs_end, gre_start, gre_end = (
+                None if x == -1 or x >= math.inf else int(x) for x in all_positions
+            )
 
         else:
             if grs_start:
@@ -858,15 +893,17 @@ class AlignmentMapper:
             start=lstart,
             end=lend,
             uncertain=n_interval.start.uncertain
-            or grs_start_cigar in "DI"
-            or grs_end_cigar in "DI",
+            or grs_start_cigar in {"D", "I"}
+            or grs_end_cigar in {"D", "I"},
         )
 
         # Create the end interval
         g_end = hgvs.location.Interval(
             start=rstart,
             end=rend,
-            uncertain=n_interval.end.uncertain or gre_start_cigar in "DI" or gre_end_cigar in "DI",
+            uncertain=n_interval.end.uncertain
+            or gre_start_cigar in {"D", "I"}
+            or gre_end_cigar in {"D", "I"},
         )
 
         if (

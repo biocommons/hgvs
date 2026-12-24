@@ -26,15 +26,15 @@ for str, int, and boolean.
 
 """
 
+from __future__ import annotations
+
 import logging
 import re
-from configparser import ConfigParser, ExtendedInterpolation
+from configparser import ConfigParser, ExtendedInterpolation, SectionProxy
 from copy import copy
-
-try:
-    from importlib.resources import files as resources_files
-except ImportError:
-    from importlib_resources import files as resources_files
+from importlib.resources import files as resources_files
+from importlib.resources.abc import Traversable
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -45,27 +45,27 @@ class Config:
 
     """
 
-    def __init__(self, extended_interpolation=True):
+    def __init__(self, extended_interpolation: bool = True) -> None:
         if extended_interpolation:
             cp = ConfigParser(interpolation=ExtendedInterpolation())
         else:
             cp = ConfigParser()
-        cp.optionxform = _name_xform
+        cp.optionxform = _name_xform  # type: ignore[method-assign]
         self._cp = cp
 
-    def read_stream(self, flo):
-        """read configuration from ini-formatted file-like object"""
+    def read_stream(self, flo: Traversable) -> None:
+        """Read configuration from an INI resource."""
         self._cp.read_string(flo.open("rb").read().decode("ascii"))
 
-    def __copy__(self):
+    def __copy__(self) -> Config:
         new_config = Config.__new__(Config)
         new_config._cp = object.__getattribute__(self, "_cp")
         return new_config
 
-    def __dir__(self):
+    def __dir__(self) -> list[str]:
         return list(self._cp.keys())
 
-    def __getattr__(self, k):
+    def __getattr__(self, k: str) -> Any:
         # Work around PyCharm bug https://youtrack.jetbrains.com/issue/PY-4213
         if k == "_cp":
             return None
@@ -78,32 +78,32 @@ class Config:
 
 
 class ConfigGroup:
-    def __init__(self, section):
+    def __init__(self, section: SectionProxy) -> None:
         self.__dict__["_section"] = section
 
-    def __dir__(self):
+    def __dir__(self) -> list[str]:
         return list(self.__dict__["_section"].keys())
 
-    def __getattr__(self, k):
+    def __getattr__(self, k: str) -> Any:
         return _val_xform(self.__dict__["_section"][k])
 
     __getitem__ = __getattr__
 
-    def __setattr__(self, k, v):
+    def __setattr__(self, k: str, v: object) -> None:
         logger.info("%s.__setattr__(%s, ...)", self.__class__.__name__, k)
         self.__dict__["_section"][k] = str(v)
 
     __setitem__ = __setattr__
 
 
-def _name_xform(o):
+def _name_xform(optionstr: str) -> str:
     """transform names to lowercase, without symbols (except underscore)
     Any chars other than alphanumeric are converted to an underscore
     """
-    return re.sub(r"\W", "_", o.lower())
+    return re.sub(r"\W", "_", optionstr.lower())
 
 
-def _val_xform(v):
+def _val_xform(v: str) -> str | int | bool | None:
     if v == "True":
         return True
     if v == "False":

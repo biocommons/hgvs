@@ -1,20 +1,23 @@
+from __future__ import annotations
+
 from enum import Enum
+from typing import Self
 
 
 class OrderedEnum(Enum):
-    def __ge__(self, other):
+    def __ge__(self, other: Self) -> bool:
         assert self.__class__ is other.__class__, "OrderedEnum can only compare to OrderedEnum"
         return self.value >= other.value
 
-    def __gt__(self, other):
+    def __gt__(self, other: Self) -> bool:
         assert self.__class__ is other.__class__, "OrderedEnum can only compare to OrderedEnum"
         return self.value > other.value
 
-    def __le__(self, other):
+    def __le__(self, other: Self) -> bool:
         assert self.__class__ is other.__class__, "OrderedEnum can only compare to OrderedEnum"
         return self.value <= other.value
 
-    def __lt__(self, other):
+    def __lt__(self, other: Self) -> bool:
         assert self.__class__ is other.__class__, "OrderedEnum can only compare to OrderedEnum"
         return self.value < other.value
 

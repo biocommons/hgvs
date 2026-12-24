@@ -22,14 +22,24 @@ NM_000399.3  c      902 <                                                    <  
 
 """
 
+from __future__ import annotations
+
 import re
+from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from bioutils.sequences import complement
 
 from ..location import Interval, SimplePosition
 
+if TYPE_CHECKING:
+    from hgvs.assemblymapper import AssemblyMapper
+    from hgvs.sequencevariant import SequenceVariant
 
-def full_house(am, var, tx_ac=None):
+
+def full_house(
+    am: AssemblyMapper, var: SequenceVariant, tx_ac: str | None = None
+) -> dict[str, SequenceVariant]:
     if var.type == "g":
         var_g = var
         if tx_ac is None:
@@ -68,12 +78,14 @@ def full_house(am, var, tx_ac=None):
 #     ])
 
 
-def variant_context_w_alignment(am, var, margin=20, tx_ac=None):
+def variant_context_w_alignment(
+    am: AssemblyMapper, var: SequenceVariant, margin: int = 20, tx_ac: str | None = None
+) -> str:
     """This module is experimental. It requires the uta_align package from pypi."""
     from uta_align.align.algorithms import align, cigar_alignment
 
     fh = full_house(am, var, tx_ac=tx_ac)
-    tm = am._fetch_AlignmentMapper(fh["n"].ac, fh["g"].ac, am.alt_aln_method)
+    tm = am._fetch_AlignmentMapper(fh["n"].require_ac(), fh["g"].require_ac(), am.alt_aln_method)
     strand = tm.strand
     span_g = _ival_to_span(fh["g"].posedit.pos)
     span_g = (span_g[0] - margin, span_g[1] + margin)
@@ -84,22 +96,22 @@ def variant_context_w_alignment(am, var, margin=20, tx_ac=None):
     span_n = _ival_to_span(ival_n)
     ival_c = tm.g_to_c(ival_g)
     span_c = _ival_to_span(ival_c)
-    seq_gt = am.hdp.get_seq(fh["g"].ac, span_g[0] - 1, span_g[1])
+    seq_gt = am.hdp.get_seq(fh["g"].require_ac(), span_g[0] - 1, span_g[1])
     seq_gb = complement(seq_gt)
-    seq_n = am.hdp.get_seq(fh["n"].ac, span_n[0] - 1, span_n[1])
+    seq_n = am.hdp.get_seq(fh["n"].require_ac(), span_n[0] - 1, span_n[1])
     if strand == 1:
-        a = align(bytes(seq_gt), bytes(seq_n), b"global", extended_cigar=True)
+        a = align(seq_gt.encode("ascii"), seq_n.encode("ascii"), b"global", extended_cigar=True)
     else:
         seq_n = "".join(reversed(seq_n))
-        a = align(bytes(seq_gb), bytes(seq_n), b"global", extended_cigar=True)
+        a = align(seq_gb.encode("ascii"), seq_n.encode("ascii"), b"global", extended_cigar=True)
 
     aseq_gt, _ = cigar_alignment(seq_gt, a.query, a.cigar, hide_match=False)
     aseq_gb, aseq_n = cigar_alignment(seq_gb, a.query, a.cigar, hide_match=False)
     aln_str = _reformat_aln_str(cigar_alignment(a.ref, a.query, a.cigar, hide_match=True)[1])
     s_dir = ">" if strand == 1 else "<"
 
-    lines = [
-        [
+    lines: list[tuple[int, int, str]] = [
+        (
             1,
             0,
             seq_line_fmt(
@@ -108,8 +120,8 @@ def variant_context_w_alignment(am, var, margin=20, tx_ac=None):
                 content="",
                 direction=s_dir,
             ),
-        ],
-        [
+        ),
+        (
             2,
             0,
             seq_line_fmt(
@@ -118,38 +130,38 @@ def variant_context_w_alignment(am, var, margin=20, tx_ac=None):
                 content=aseq_n,
                 direction=s_dir,
             ),
-        ],
-        [
+        ),
+        (
             3,
             0,
             _line_fmt.format(pre="", content=aln_str, post=a.cigar.to_string(), comment=""),
-        ],
-        [
+        ),
+        (
             4,
             1,
             seq_line_fmt(var=fh["g"], span=span_g, content=aseq_gt, direction=">"),
-        ],
-        [
+        ),
+        (
             4,
             2,
             seq_line_fmt(var=fh["g"], span=span_g, content=aseq_gb, direction="<"),
-        ],
-        [
+        ),
+        (
             5,
             0,
             pointer_line(var=fh["g"], span=span_g),
-        ],
+        ),
     ]
     if strand == -1:
         lines.sort(key=lambda e: (-e[0], e[1]))
     return "\n".join(r[2] for r in lines)
 
 
-def _ival_to_span(ival):
+def _ival_to_span(ival: Interval) -> tuple[int, int]:
     return (ival.start.base, ival.end.base)
 
 
-def _reformat_aln_str(aln_str):
+def _reformat_aln_str(aln_str: str) -> str:
     return re.sub(r"[ACGT]", " ", aln_str.replace(".", "|"))
 
 
@@ -159,7 +171,9 @@ _pre_fmt = "{ac:12s} {type:1s} {s:10d} {dir:1s}"
 _post_fmt = "{dir:1s} {e:8d}"
 
 
-def seq_line_fmt(var, span, content, direction=""):
+def seq_line_fmt(
+    var: SequenceVariant, span: Sequence[int], content: str, direction: str = ""
+) -> str:
     return _line_fmt.format(
         pre=_pre_fmt.format(ac=var.ac, type=var.type, s=span[0], dir=direction),
         content=content,
@@ -168,7 +182,7 @@ def seq_line_fmt(var, span, content, direction=""):
     )
 
 
-def pointer_line(var, span):
+def pointer_line(var: SequenceVariant, span: Sequence[int]) -> str:
     s0 = span[0]
     o = var.posedit.pos.start.base - s0
     l = var.posedit.pos.end.base - var.posedit.pos.start.base + 1  # noqa: E741
@@ -176,7 +190,9 @@ def pointer_line(var, span):
     return _line_fmt.format(pre="", content=p, post="", comment=str(var))
 
 
-def format_sequence(seq, start=None, end=None, group_size=3):
+def format_sequence(
+    seq: str, start: int | None = None, end: int | None = None, group_size: int = 3
+) -> list[str]:
     """print seq from [start, end) in groups of size
 
            3   6   9  12  15

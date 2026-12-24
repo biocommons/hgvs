@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from hgvs.pretty.console.renderer import BasicRenderer
 from hgvs.pretty.models import VariantData
 
@@ -18,7 +20,7 @@ class TxMappingRenderer(BasicRenderer):
         transcript sequence.
     """
 
-    def legend(self):
+    def legend(self) -> str:
         return "tx pos    : "
 
     def display(self, data: VariantData) -> str:
@@ -27,12 +29,12 @@ class TxMappingRenderer(BasicRenderer):
         var_str = ""
 
         count = -1
-        prev_c_pos = ""
-        for pdata in data.position_details:
+        prev_c_pos: int | None = None
+        for pdata in data.position_details or ():
             count += 1
             if not pdata.mapped_pos:
                 var_str += " "
-                prev_c_pos = ""
+                prev_c_pos = None
                 continue
 
             c_pos = pdata.c_pos
@@ -66,6 +68,7 @@ class TxMappingRenderer(BasicRenderer):
             if (
                 prev_c_pos
                 and prev_c_pos == c_pos
+                and pdata.c_offset is not None
                 and pdata.c_offset > 0
                 and (pdata.c_offset % 10) == 0
             ):
@@ -75,6 +78,7 @@ class TxMappingRenderer(BasicRenderer):
             if (
                 prev_c_pos
                 and prev_c_pos == c_pos
+                and pdata.c_offset is not None
                 and pdata.c_offset > 0
                 and (pdata.c_offset % 5) == 0
             ):

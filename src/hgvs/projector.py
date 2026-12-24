@@ -3,10 +3,18 @@ via a common reference sequence.
 
 """
 
+from __future__ import annotations
+
 import copy
+from typing import TYPE_CHECKING
 
 import hgvs
 import hgvs.alignmentmapper
+
+if TYPE_CHECKING:
+    from hgvs.dataproviders.interface import Interface
+    from hgvs.location import Interval
+    from hgvs.sequencevariant import SequenceVariant
 
 
 class Projector:
@@ -28,19 +36,19 @@ class Projector:
 
     def __init__(
         self,
-        hdp,
-        alt_ac,
-        src_ac,
-        dst_ac,
-        src_alt_aln_method=hgvs.global_config.mapping.alt_aln_method,
-        dst_alt_aln_method=hgvs.global_config.mapping.alt_aln_method,
-    ):
+        hdp: Interface,
+        alt_ac: str,
+        src_ac: str,
+        dst_ac: str,
+        src_alt_aln_method: str = hgvs.global_config.mapping.alt_aln_method,
+        dst_alt_aln_method: str = hgvs.global_config.mapping.alt_aln_method,
+    ) -> None:
         self.hdp = hdp
         self.alt_ac = alt_ac
         self.src_tm = hgvs.alignmentmapper.AlignmentMapper(hdp, src_ac, alt_ac, src_alt_aln_method)
         self.dst_tm = hgvs.alignmentmapper.AlignmentMapper(hdp, dst_ac, alt_ac, dst_alt_aln_method)
 
-    def project_interval_forward(self, c_interval):
+    def project_interval_forward(self, c_interval: Interval) -> Interval:
         """
         project c_interval on the source transcript to the
         destination transcript
@@ -50,7 +58,7 @@ class Projector:
         """
         return self.dst_tm.g_to_c(self.src_tm.c_to_g(c_interval))
 
-    def project_interval_backward(self, c_interval):
+    def project_interval_backward(self, c_interval: Interval) -> Interval:
         """
         project c_interval on the destination transcript to the
         source transcript
@@ -60,7 +68,7 @@ class Projector:
         """
         return self.src_tm.g_to_c(self.dst_tm.c_to_g(c_interval))
 
-    def project_variant_forward(self, c_variant):
+    def project_variant_forward(self, c_variant: SequenceVariant) -> SequenceVariant:
         """
         project c_variant on the source transcript onto the destination transcript
 
@@ -76,7 +84,7 @@ class Projector:
         new_c_variant.posedit.pos = self.project_interval_forward(c_variant.posedit.pos)
         return new_c_variant
 
-    def project_variant_backward(self, c_variant):
+    def project_variant_backward(self, c_variant: SequenceVariant) -> SequenceVariant:
         """
         project c_variant on the source transcript onto the destination transcript
 

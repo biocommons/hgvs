@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+
 import hgvs
 from hgvs.assemblymapper import AssemblyMapper
 from hgvs.pretty.console.chromseqrenderer import ChromSeqRendered
@@ -6,7 +10,7 @@ from hgvs.pretty.console.posinfo import ChrPositionInfo
 from hgvs.pretty.console.protmappingrenderer import ProtMappingRenderer
 from hgvs.pretty.console.protrulerrenderer import ProtRulerRenderer
 from hgvs.pretty.console.protseqrenderer import ProtSeqRenderer
-from hgvs.pretty.console.renderer import colorize_hgvs
+from hgvs.pretty.console.renderer import BasicRenderer, colorize_hgvs
 from hgvs.pretty.console.ruler import ChrRuler
 from hgvs.pretty.console.shuffledvariant import RegionImpacted
 from hgvs.pretty.console.txaligrenderer import TxAligRenderer
@@ -29,9 +33,9 @@ class PrettyPrint:
             Initializes the PrettyPrint object with the given parameters.
         _get_all_transcripts(var_g) -> List[str]:
             Retrieves all relevant transcripts for a given genomic variant.
-        _infer_hgvs_c(var_g: SequenceVariant, tx_ac: str = None) -> SequenceVariant:
+        _infer_hgvs_c(var_g: SequenceVariant, tx_ac: str = None) -> SequenceVariant | None:
             Infers the HGVS coding or non-coding variant from a genomic variant.
-        _map_to_chrom(sv: SequenceVariant) -> SequenceVariant:
+        _map_to_chrom(sv: SequenceVariant) -> SequenceVariant | None:
             Maps a variant to chromosomal coordinates if needed.
         get_hgvs_names(sv: SequenceVariant, tx_ac: str = None) -> Tuple[SequenceVariant, SequenceVariant]:
             Retrieves the HGVS names for a given sequence variant.
@@ -47,14 +51,14 @@ class PrettyPrint:
         assembly_mapper: AssemblyMapper,
         padding_left: int = 20,
         padding_right: int = 20,
-        use_color=False,
-        show_legend=True,
-        infer_hgvs_c=True,
-        all=False,  # noqa: A002 (public kwarg; renaming breaks callers using all=)
-        show_reverse_strand=False,
-        alt_aln_method="splign",
-        reverse_display=True,
-    ):
+        use_color: bool = False,
+        show_legend: bool = True,
+        infer_hgvs_c: bool = True,
+        all: bool = False,  # noqa: A002 (public kwarg; renaming breaks callers using all=)
+        show_reverse_strand: bool = False,
+        alt_aln_method: str = "splign",
+        reverse_display: bool = True,
+    ) -> None:
         """
         :param hdp: HGVS Data Provider Interface-compliant instance
            (see :class:`hgvs.dataproviders.interface.Interface`)
@@ -76,12 +80,14 @@ class PrettyPrint:
             reverse_display=reverse_display,
         )
 
-    def _get_all_transcripts(self, var_g) -> list[str]:
+    def _get_all_transcripts(self, var_g: SequenceVariant) -> list[str]:
         transcripts = self.config.assembly_mapper.relevant_transcripts(var_g)
 
         return transcripts
 
-    def _infer_hgvs_c(self, var_g: SequenceVariant, tx_ac: str | None = None) -> SequenceVariant:
+    def _infer_hgvs_c(
+        self, var_g: SequenceVariant, tx_ac: str | None = None
+    ) -> SequenceVariant | None:
         if not tx_ac:
             transcripts = self._get_all_transcripts(var_g)
             if transcripts:
@@ -97,7 +103,7 @@ class PrettyPrint:
         var_c = am.g_to_c(var_g, tx_ac)
         return var_c
 
-    def _map_to_chrom(self, sv: SequenceVariant) -> SequenceVariant:
+    def _map_to_chrom(self, sv: SequenceVariant) -> SequenceVariant | None:
         """maps a variant to chromosomal coords, if needed."""
         am = self.config.assembly_mapper
 
@@ -108,12 +114,13 @@ class PrettyPrint:
         if sv.type == "t":
             return am.t_to_g(sv)
         if sv.type == "r":
-            return am.r
+            return getattr(am, "r", None)
         return None
 
     def get_hgvs_names(
         self, sv: SequenceVariant, tx_ac: str | None = None
-    ) -> tuple[SequenceVariant, SequenceVariant]:
+    ) -> tuple[SequenceVariant | None, SequenceVariant | None]:
+        var_g: SequenceVariant | None
         var_c_or_n = None
         if sv.type == "g":
             var_g = sv
@@ -139,6 +146,9 @@ class PrettyPrint:
         """Takes a variant and prints the genomic context around it in a string representation."""
 
         var_g, var_c_or_n = self.get_hgvs_names(sv, tx_ac)
+        if var_g is None:
+            msg = f"Cannot map {sv} to genomic coordinates"
+            raise ValueError(msg)
 
         self.data_compiler = DataCompiler(config=self.config)
 
@@ -162,11 +172,11 @@ class PrettyPrint:
     def create_repre(
         self,
         var_g: SequenceVariant,
-        var_c_or_n: SequenceVariant,
-        display_start: int,
-        display_end: int,
+        var_c_or_n: SequenceVariant | None,
+        display_start: int | None,
+        display_end: int | None,
         data_compiler: DataCompiler,
-    ):
+    ) -> str:
         """
         Creates a string representation of sequence variants with optional colorization and legends.
 
@@ -221,7 +231,11 @@ class PrettyPrint:
                 var_p_print = str(data.var_p)
             var_str += head_p + var_p_print + "\n"
 
-        renderer_cls = [ChrPositionInfo, ChrRuler, ChromSeqRendered]
+        renderer_cls: list[Callable[[PrettyConfig, int], BasicRenderer]] = [
+            ChrPositionInfo,
+            ChrRuler,
+            ChromSeqRendered,
+        ]
 
         # if we show reverse strand transcripts in forward facing orientation, always
         # show both forward and reverse strand sequences.
@@ -266,7 +280,7 @@ class PrettyPrint:
         else:
             var_str += shuffled_seq_header + left_shuffled_str + "\n"
 
-        renderers_cls = [
+        renderers_cls: list[Callable[[PrettyConfig, int], BasicRenderer]] = [
             TxAligRenderer,
             TxMappingRenderer,
             TxRulerRenderer,

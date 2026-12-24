@@ -26,7 +26,7 @@ class TxRulerRenderer(BasicRenderer):
         is_rna = data.is_rna
 
         count = -1
-        for pdata in data.position_details:
+        for pdata in data.position_details or ():
             count += 1
             if not pdata.mapped_pos:
                 var_str += " "

@@ -1,10 +1,18 @@
 """represents simple sequence-based variants"""
 
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any, Self
+
 import attr
 
 import hgvs.variantmapper
 from hgvs.enums import ValidationLevel
 from hgvs.utils.validation import validate_type_ac_pair
+
+if TYPE_CHECKING:
+    from hgvs.dataproviders.interface import Interface
 
 
 @attr.s(slots=True, repr=False)
@@ -15,13 +23,25 @@ class SequenceVariant:
     or an hgvs.location.CDSInterval (for example) are both intended uses
     """
 
-    ac = attr.ib()
-    type = attr.ib()
+    ac: str | None = attr.ib()
+    type: str = attr.ib()
     posedit = attr.ib()
-    gene = attr.ib(default=None)
+    gene: str | None = attr.ib(default=None)
+
+    def require_ac(self) -> str:
+        """Return the accession for an operation that needs a reference sequence.
+
+        :return: The sequence accession.
+        :raises ValueError: If the variant was parsed without an accession.
+        """
+        if self.ac is None:
+            msg = "A sequence accession is required"
+            raise ValueError(msg)
+
+        return self.ac
 
     @property
-    def is_uncertain(self):
+    def is_uncertain(self) -> bool:
         """Whether the variant or any of its components are uncertain.
 
         This includes uncertainty in the position and edit even when
@@ -37,7 +57,7 @@ class SequenceVariant:
             or getattr(edit, "uncertain", False)
         )
 
-    def format(self, conf=None):
+    def format(self, conf: Mapping[str, Any] | None = None) -> str:
         """Formatting the stringification of sequence variants
 
         :param conf: a dict comprises formatting options. None is to use global settings.
@@ -60,13 +80,18 @@ class SequenceVariant:
 
     __str__ = format
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return "{}({})".format(
             self.__class__.__name__,
             ", ".join((a.name + "=" + str(getattr(self, a.name))) for a in self.__attrs_attrs__),
         )
 
-    def fill_ref(self, hdp, alt_ac=None, alt_aln_method=hgvs.global_config.mapping.alt_aln_method):
+    def fill_ref(
+        self,
+        hdp: Interface,
+        alt_ac: str | None = None,
+        alt_aln_method: str = hgvs.global_config.mapping.alt_aln_method,
+    ) -> Self:
         # TODO: Refactor. SVs should not operate on themselves when
         # external resources are required
         # replace_reference should be moved outside function
@@ -85,7 +110,7 @@ class SequenceVariant:
             self.posedit.edit.alt = self.posedit.edit.ref
         return self
 
-    def validate(self):
+    def validate(self) -> tuple[ValidationLevel, str | None]:
         (res, msg) = (ValidationLevel.VALID, None)
         if self.ac and self.type:
             (res, msg) = validate_type_ac_pair(self.type, self.ac)

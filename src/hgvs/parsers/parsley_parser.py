@@ -1,8 +1,12 @@
 """OMeta/parsley backend for the HGVS parser (the historical, 1.x default)."""
 
+from __future__ import annotations
+
 import copy
 import warnings
+from os import PathLike
 from pathlib import Path
+from typing import Any, cast
 
 import bioutils
 import ometa.runtime
@@ -28,7 +32,7 @@ class ParsleyParser(Parser):
 
     _parse_error_cls = ometa.runtime.ParseError
 
-    def _build_grammar(self, grammar_fn):
+    def _build_grammar(self, grammar_fn: object) -> Any:
         if grammar_fn is _UNSET_GRAMMAR_FN or grammar_fn == OMETA_GRAMMAR:
             # Default (1.x): the bundled, pre-generated grammar.
             bindings = {"hgvs": hgvs, "bioutils": bioutils, "copy": copy}
@@ -43,10 +47,10 @@ class ParsleyParser(Parser):
             stacklevel=3,
         )
         bindings = {"hgvs": hgvs, "bioutils": bioutils, "copy": copy}
-        with Path(grammar_fn).open() as grammar_file:
+        with Path(cast("str | PathLike[str]", grammar_fn)).open() as grammar_file:
             return parsley.makeGrammar(grammar_file.read(), bindings)
 
-    def _translate_parse_error(self, s, exc):
+    def _translate_parse_error(self, s: str, exc: ometa.runtime.ParseError) -> HGVSParseError:
         return HGVSParseError(f"{s}: char {exc.position}: {exc.formatReason()}")
 
 

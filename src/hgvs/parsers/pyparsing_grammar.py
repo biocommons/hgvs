@@ -7,7 +7,11 @@ as attributes of the HGVSGrammar class.
 cf. hgvs.pymeta for the original OMeta grammar and line references.
 """
 
+from __future__ import annotations
+
 import contextlib
+from collections.abc import Iterator
+from typing import Any
 
 import bioutils.sequences
 import pyparsing as pp
@@ -21,7 +25,7 @@ import hgvs.sequencevariant
 
 
 @contextlib.contextmanager
-def _hgvs_whitespace():
+def _hgvs_whitespace() -> Iterator[None]:
     """Build ParserElements with HGVS whitespace rules (i.e. none at all).
 
     CRITICAL: HGVS strings contain NO whitespace.
@@ -54,7 +58,7 @@ class _NoneResult:
 _NONE_RESULT = _NoneResult()
 
 
-def _s(val):
+def _s(val: Any) -> Any:
     """Unwrap a single-element ParseResults to a plain Python value."""
     if isinstance(val, pp.ParseResults):
         if len(val) == 1:
@@ -73,7 +77,7 @@ class HGVSGrammar:
     ``self.rules`` for name-based lookup.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         with _hgvs_whitespace():
             # Forward reference needed by dna_con/rna_con -> hgvs_position
             self.hgvs_position = pp.Forward()
@@ -88,7 +92,7 @@ class HGVSGrammar:
             self._collect_rules()
             self._anchor_rules()
 
-    def parse(self, rule_name, input_string):
+    def parse(self, rule_name: str, input_string: str) -> Any:
         """Parse *input_string* using the named rule. Returns the domain object."""
         rule = self._anchored_rules[rule_name]
         result = rule.parse_string(input_string)
@@ -97,7 +101,7 @@ class HGVSGrammar:
 
     # ------------------------------------------------------------------
 
-    def _build_basic_types(self):
+    def _build_basic_types(self) -> None:
         """cf. hgvs.pymeta lines 164-218"""
 
         self.dna_iupac = pp.Char("ACGTRYMKWSBDHVNacgtrymkwsbdhvn")
@@ -217,7 +221,7 @@ class HGVSGrammar:
         self.paren_gene = pp.Suppress("(") + self.gene_symbol + pp.Suppress(")")
         self.opt_gene_expr = self.paren_gene | pp.Empty().add_parse_action(pp.replace_with(None))
 
-    def _build_locations(self):
+    def _build_locations(self) -> None:
         """cf. hgvs.pymeta lines 118-161"""
 
         # --- Definite positions ---
@@ -421,7 +425,7 @@ class HGVSGrammar:
             pp.Suppress("(") + self.def_r_interval + pp.Suppress(")")
         ).add_parse_action(lambda t: t[0]._set_uncertain())
 
-    def _build_edits(self):
+    def _build_edits(self) -> None:
         """cf. hgvs.pymeta lines 76-116"""
 
         _num_str = pp.Word(pp.nums)
@@ -579,7 +583,7 @@ class HGVSGrammar:
             pp.Suppress("(") + self.pro_edit + pp.Suppress(")")
         ).add_parse_action(lambda t: t[0]._set_uncertain())
 
-    def _build_posedits(self):
+    def _build_posedits(self) -> None:
         """cf. hgvs.pymeta lines 56-73"""
 
         self.c_posedit = (self.c_interval + self.dna_edit).add_parse_action(
@@ -627,10 +631,10 @@ class HGVSGrammar:
             | self.p_posedit_special
         )
 
-    def _build_typed_posedits(self):
+    def _build_typed_posedits(self) -> None:
         """cf. hgvs.pymeta lines 42-52"""
 
-        def _make_typed(type_char, posedit_rule):
+        def _make_typed(type_char: str, posedit_rule: pp.ParserElement) -> pp.ParserElement:
             return (pp.Literal(type_char) + pp.Suppress(".") + posedit_rule).add_parse_action(
                 lambda t: hgvs.sequencevariant.SequenceVariant(
                     ac=None, type=t[0], posedit=None if isinstance(t[1], _NoneResult) else t[1]
@@ -644,10 +648,10 @@ class HGVSGrammar:
         self.p_typed_posedit = _make_typed("p", self.p_posedit)
         self.r_typed_posedit = _make_typed("r", self.r_posedit)
 
-    def _build_positions(self):
+    def _build_positions(self) -> None:
         """cf. hgvs.pymeta lines 28-38"""
 
-        def _make_hgvs_pos(type_char, interval_rule):
+        def _make_hgvs_pos(type_char: str, interval_rule: pp.ParserElement) -> pp.ParserElement:
             return (
                 self.accn
                 + self.opt_gene_expr
@@ -678,10 +682,10 @@ class HGVSGrammar:
             | self.p_hgvs_position
         )
 
-    def _build_variants(self):
+    def _build_variants(self) -> None:
         """cf. hgvs.pymeta lines 14-24"""
 
-        def _make_variant(type_char, posedit_rule):
+        def _make_variant(type_char: str, posedit_rule: pp.ParserElement) -> pp.ParserElement:
             return (
                 self.accn
                 + self.opt_gene_expr
@@ -714,7 +718,7 @@ class HGVSGrammar:
             | self.p_variant
         )
 
-    def _collect_rules(self):
+    def _collect_rules(self) -> None:
         """Build name->rule dict from all instance attributes that are ParserElements."""
         self.rules = {}
         for name in dir(self):
@@ -724,7 +728,7 @@ class HGVSGrammar:
             if isinstance(obj, pp.ParserElement):
                 self.rules[name] = obj
 
-    def _anchor_rules(self):
+    def _anchor_rules(self) -> None:
         """Pair each rule with an end-of-string anchor for whole-input matching.
 
         Must be called while the no-whitespace default is in effect (see

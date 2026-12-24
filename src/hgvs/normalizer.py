@@ -1,7 +1,10 @@
 """hgvs.normalizer"""
 
+from __future__ import annotations
+
 import copy
 import logging
+from typing import TYPE_CHECKING
 
 from bioutils.sequences import reverse_complement
 
@@ -14,7 +17,12 @@ from hgvs.exceptions import (
     HGVSUnsupportedOperationError,
 )
 from hgvs.utils.norm import normalize_alleles
-from hgvs.utils.position import get_start_end
+from hgvs.utils.position import _nucleotide_positions
+
+if TYPE_CHECKING:
+    from hgvs.dataproviders.interface import Interface
+    from hgvs.sequencevariant import SequenceVariant
+    from hgvs.variantmapper import VariantMapper
 
 _logger = logging.getLogger(__name__)
 
@@ -24,13 +32,13 @@ class Normalizer:
 
     def __init__(
         self,
-        hdp,
-        cross_boundaries=hgvs.global_config.normalizer.cross_boundaries,
-        shuffle_direction=hgvs.global_config.normalizer.shuffle_direction,
-        alt_aln_method=hgvs.global_config.mapping.alt_aln_method,
-        validate=hgvs.global_config.normalizer.validate,
-        variantmapper=None,
-    ):
+        hdp: Interface,
+        cross_boundaries: bool = hgvs.global_config.normalizer.cross_boundaries,
+        shuffle_direction: int = hgvs.global_config.normalizer.shuffle_direction,
+        alt_aln_method: str = hgvs.global_config.mapping.alt_aln_method,
+        validate: bool = hgvs.global_config.normalizer.validate,
+        variantmapper: VariantMapper | None = None,
+    ) -> None:
         """Initialize and configure the normalizer
 
         :param hdp: HGVS Data Provider Interface-compliant instance
@@ -53,7 +61,7 @@ class Normalizer:
             self.validator = hgvs.validator.IntrinsicValidator(strict=False)
         self.vm = variantmapper or hgvs.variantmapper.VariantMapper(self.hdp)
 
-    def normalize(self, var):
+    def normalize(self, var: SequenceVariant) -> SequenceVariant:
         """Perform sequence variants normalization for single variant"""
         if not isinstance(var, hgvs.sequencevariant.SequenceVariant):
             msg = "variant must be a parsed HGVS sequence variant object"
@@ -94,13 +102,13 @@ class Normalizer:
         if var_type == "c":
             var = self.vm.c_to_n(var)
 
-        s, e = get_start_end(var)
+        s, e = _nucleotide_positions(var)
 
-        if var.type in "nr" and (s.offset != 0 or e.offset != 0):
+        if var.type in "nr" and (getattr(s, "offset", 0) != 0 or getattr(e, "offset", 0) != 0):
             msg = "Normalization of intronic variants is not supported"
             raise HGVSUnsupportedOperationError(msg)
 
-        def is_valid_pos(ac, pos):
+        def is_valid_pos(ac: str, pos: int) -> bool:
             # tests whether the sequence position actually exists
             # This is *way* janky.
             # TODO: push functionality to hdp which can implement differently
@@ -114,7 +122,7 @@ class Normalizer:
             else:
                 return s != ""
 
-        if s.base < 0 or not is_valid_pos(var.ac, e.base):
+        if s.base < 0 or not is_valid_pos(var.require_ac(), e.base):
             if hgvs.global_config.mapping.strict_bounds:
                 msg = f"{var}: coordinates are out-of-bounds"
                 raise HGVSInvalidVariantError(msg)
@@ -135,6 +143,8 @@ class Normalizer:
 
         ref_len = len(ref)
         alt_len = len(alt)
+
+        edit: hgvs.edit.Inv | hgvs.edit.NARefAlt | hgvs.edit.Dup
 
         # Generate normalized variant
         if alt_len == ref_len:
@@ -196,7 +206,7 @@ class Normalizer:
 
         # ensure the end is not outside of reference sequence
         tgt_len = self._get_tgt_length(var)
-        if ref_end == tgt_len + 1:
+        if isinstance(tgt_len, int) and ref_end == tgt_len + 1:
             ref = self._fetch_bounded_seq(var, tgt_len - 1, tgt_len, 0, boundary)
             alt = ref + alt
             edit = hgvs.edit.NARefAlt(ref=ref, alt=alt)
@@ -204,7 +214,7 @@ class Normalizer:
             ref_end = tgt_len
 
         var_norm = copy.deepcopy(var)
-        s_norm, e_norm = get_start_end(var_norm)
+        s_norm, e_norm = _nucleotide_positions(var_norm)
         var_norm.posedit.edit = edit
         s_norm.base = ref_start
         e_norm.base = ref_end
@@ -216,13 +226,13 @@ class Normalizer:
 
         return var_norm
 
-    def _get_boundary(self, var):
+    def _get_boundary(self, var: SequenceVariant) -> tuple[int, int | float]:
         """Get the position of exon-intron boundary for current variant"""
         if var.type in {"r", "n"}:
             if self.cross_boundaries:
                 return 0, float("inf")
             # Get genomic sequence access number for this transcript
-            map_info = self.hdp.get_tx_mapping_options(var.ac)
+            map_info = self.hdp.get_tx_mapping_options(var.require_ac())
             if not map_info:
                 msg = f"No mapping info available for {var.ac}"
                 raise HGVSDataNotAvailableError(msg)
@@ -230,16 +240,16 @@ class Normalizer:
             alt_ac = map_info[0].alt_ac
 
             # Get exon info
-            exon_info = self.hdp.get_tx_exons(var.ac, alt_ac, self.alt_aln_method)
+            exon_info = self.hdp.get_tx_exons(var.require_ac(), alt_ac, self.alt_aln_method)
             exon_starts = [exon.tx_start_i for exon in exon_info]
-            exon_ends = [exon.tx_end_i for exon in exon_info]
+            exon_ends: list[int | float] = [exon.tx_end_i for exon in exon_info]
             exon_starts.sort()
             exon_ends.sort()
-            exon_starts.append(exon_ends[-1])
+            exon_starts.append(int(exon_ends[-1]))
             exon_ends.append(float("inf"))
 
             # Find the end pos of the exon where the var locates
-            start, end = get_start_end(var)
+            start, end = _nucleotide_positions(var)
 
             # TODO: #242: implement methods to find tx regions
             for i, _ in enumerate(exon_starts):
@@ -262,16 +272,23 @@ class Normalizer:
         # For variant type of g and m etc.
         return 0, float("inf")
 
-    def _get_tgt_length(self, var):
+    def _get_tgt_length(self, var: SequenceVariant) -> int | float:
         """Get the total length of the whole reference sequence"""
         if var.type in {"g", "m"}:
             return float("inf")
         # Get genomic sequence access number for this transcript
-        identity_info = self.hdp.get_tx_identity_info(var.ac)
+        identity_info = self.hdp.get_tx_identity_info(var.require_ac())
         tgt_len = sum(identity_info.lengths)
         return tgt_len
 
-    def _fetch_bounded_seq(self, var, start, end, window_size, boundary):
+    def _fetch_bounded_seq(
+        self,
+        var: SequenceVariant,
+        start: int,
+        end: int,
+        window_size: int,
+        boundary: tuple[int, int | float],
+    ) -> str:
         """Fetch reference sequence from hgvs data provider.
 
         The start position is 0 and the interval is half open
@@ -279,11 +296,12 @@ class Normalizer:
         var_len = end - start - window_size
 
         start = start if start >= boundary[0] else boundary[0]
-        end = end if end <= boundary[1] else boundary[1]
+        if end > boundary[1]:
+            end = int(boundary[1])
         if start >= end:
             return ""
 
-        seq = self.hdp.get_seq(var.ac, start, end)
+        seq = self.hdp.get_seq(var.require_ac(), start, end)
 
         if len(seq) < end - start and len(seq) < var_len:
             msg = f"Variant span is outside sequence bounds ({var})"
@@ -291,7 +309,9 @@ class Normalizer:
 
         return seq
 
-    def _get_ref_alt(self, var, boundary):
+    def _get_ref_alt(
+        self, var: SequenceVariant, boundary: tuple[int, int | float]
+    ) -> tuple[str, str]:
         """Get reference allele and alternative allele of the variant"""
 
         # Get reference allele
@@ -315,13 +335,11 @@ class Normalizer:
         elif var.posedit.edit.type == "del":
             alt = ""
         elif var.posedit.edit.type == "dup":
-            start, end = get_start_end(var, outer_confidence=False)
+            start, end = _nucleotide_positions(var, outer_confidence=False)
             alt = var.posedit.edit.ref or self._fetch_bounded_seq(
                 var,
-                start,
-                end,
-                # var.posedit.pos.start.base - 1,
-                # var.posedit.pos.end.base,
+                start.base - 1,
+                end.base,
                 0,
                 boundary,
             )
@@ -332,7 +350,9 @@ class Normalizer:
 
         return ref, alt
 
-    def _normalize_alleles(self, var, boundary):
+    def _normalize_alleles(
+        self, var: SequenceVariant, boundary: tuple[int, int | float]
+    ) -> tuple[int, int, tuple[str, str]]:
         """Normalize the variant until it could not be shuffled"""
 
         ref, alt = self._get_ref_alt(var, boundary)
@@ -342,7 +362,7 @@ class Normalizer:
         # rather than len / win_size passes (each re-trimming the whole allele)
         extend_size = max(win_size, len(ref), len(alt))
 
-        s, e = get_start_end(var)
+        s, e = _nucleotide_positions(var)
 
         if self.shuffle_direction == 3:
             if var.posedit.edit.type == "ins":

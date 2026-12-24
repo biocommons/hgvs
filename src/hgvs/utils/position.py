@@ -1,19 +1,43 @@
 """Shared position handling functions for HGVS."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, cast, overload
+
 import hgvs.location
+
+if TYPE_CHECKING:
+    from hgvs.location import BaseOffsetPosition, Interval, SimplePosition
+    from hgvs.sequencevariant import SequenceVariant
+
+
+@overload
+def get_start_end(
+    var: Interval | SimplePosition | BaseOffsetPosition, outer_confidence: bool = True
+) -> tuple[SimplePosition | BaseOffsetPosition, SimplePosition | BaseOffsetPosition]: ...
+
+
+@overload
+def get_start_end(
+    var: SequenceVariant, outer_confidence: bool = True
+) -> tuple[
+    SimplePosition | BaseOffsetPosition | int | None,
+    SimplePosition | BaseOffsetPosition | int | None,
+]: ...
 
 
 def get_start_end(
-    var, outer_confidence=True
+    var: SequenceVariant | Interval | SimplePosition | BaseOffsetPosition,
+    outer_confidence: bool = True,
 ) -> tuple[
-    hgvs.location.SimplePosition | hgvs.location.BaseOffsetPosition,
-    hgvs.location.SimplePosition | hgvs.location.BaseOffsetPosition,
+    SimplePosition | BaseOffsetPosition | int | None,
+    SimplePosition | BaseOffsetPosition | int | None,
 ]:
     """Get start and end positions from a variant or interval.
 
     This function handles all position types (SimplePosition, BaseOffsetPosition,
     Interval, BaseOffsetInterval) and returns the appropriate start and end positions.
-    It can be expected that the returned positions have a base and an uncertain property.
+    Amino acid intervals yield integer bases. Variants without a position edit yield two None values.
 
     By default we return the outer confidence positions. However, if that position
     does not have a base, we return the inner confidence positions.
@@ -28,7 +52,7 @@ def get_start_end(
         outer_confidence: If True, return the outer confidence positions, otherwise return the inner confidence positions
 
     Returns:
-        tuple: (start_position, end_position) where positions can be SimplePosition or BaseOffsetPosition
+        The start and end positions, amino acid bases, or two None values.
     """
 
     # Handle Interval objects directly
@@ -80,17 +104,32 @@ def get_start_end(
     return pos, pos
 
 
-def get_start_end_interbase(
-    pos: hgvs.location.BaseOffsetPosition | hgvs.location.Interval,
-    outer_confidence=True,
-) -> tuple[int, int]:
-    """Get start and end integer positions from a SequenceVariant.
+def _nucleotide_positions(
+    var: SequenceVariant, outer_confidence: bool = True
+) -> tuple[SimplePosition | BaseOffsetPosition, SimplePosition | BaseOffsetPosition]:
+    """Extract the endpoints of a positioned nucleotide variant.
 
-    This function extracts integer positions from a SequenceVariant, handling uncertain positions
-    and intervals. For uncertain positions, it uses the more confident boundary.
+    :param var: A nucleotide variant with a position edit and a known interval.
+    :param outer_confidence: Prefer the outer endpoints of uncertain intervals.
+    :return: The two nucleotide positions.
+    """
+    # Only protein intervals and variants without a position edit yield integers or None.
+    return cast(
+        "tuple[SimplePosition | BaseOffsetPosition, SimplePosition | BaseOffsetPosition]",
+        get_start_end(var, outer_confidence),
+    )
+
+
+def get_start_end_interbase(
+    pos: Interval,
+    outer_confidence: bool = True,
+) -> tuple[int, int]:
+    """Get interbase coordinates from an interval.
+
+    For uncertain positions, use the more confident boundary.
 
     Args:
-        var: A SequenceVariant object
+        pos: An interval with start and end positions.
         outer_confidence: If True, return the outer confidence positions, otherwise return the inner confidence positions
 
     Returns:

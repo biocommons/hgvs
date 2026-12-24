@@ -23,7 +23,10 @@ chrom_style="accession". The VCF header needs ##ALT lines for DEL/DUP/INV and ##
 SVTYPE, SVLEN and END. SVLEN follows vcf_version (default 4.3, where a deletion's SVLEN is negative).
 """
 
+from __future__ import annotations
+
 from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, cast
 
 from bioutils.assemblies import make_ac_name_map, make_name_ac_map
 from bioutils.sequences import reverse_complement
@@ -37,6 +40,9 @@ from hgvs.posedit import PosEdit
 from hgvs.sequencevariant import SequenceVariant
 from hgvs.utils.position import get_start_end_interbase
 from hgvs.validator import IntrinsicValidator
+
+if TYPE_CHECKING:
+    from hgvs.dataproviders.interface import Interface
 
 # Positions are 1-based, as in VCF and HGVS. An _i suffix is 0-based interbase, as hdp.get_seq takes
 
@@ -55,7 +61,7 @@ DEFAULT_VCF_VERSION = "4.3"
 CHROM_STYLES = ("name", "accession")
 
 
-def _check_vcf_version(vcf_version):
+def _check_vcf_version(vcf_version: str) -> tuple[int, int]:
     """(major, minor) of a VCF version string like "4.3" """
     try:
         major, minor = (int(v) for v in vcf_version.split("."))
@@ -78,7 +84,7 @@ class VCFCoordinate:
     alt: str
     end: int | None = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if self.is_symbolic:
             if self.end is None:
                 msg = f"Symbolic allele {self.alt} requires end or svlen"
@@ -95,31 +101,32 @@ class VCFCoordinate:
                 raise ValueError(msg)
 
     @classmethod
-    def from_svlen(cls, ac, position, ref, alt, svlen):
+    def from_svlen(cls, ac: str, position: int, ref: str, alt: str, svlen: int) -> VCFCoordinate:
         """Either sign of SVLEN, as a record doesn't say which VCF version it follows"""
         return cls(ac, position, ref, alt, end=position + abs(svlen))
 
     @property
-    def is_symbolic(self):
+    def is_symbolic(self) -> bool:
         return self.alt.startswith("<")
 
     @property
-    def svlen(self):
+    def svlen(self) -> int | None:
         """Length of a symbolic allele, otherwise None. Always positive: Babelfish.vcf_info
         gives SVLEN with the sign of its vcf_version"""
         if not self.is_symbolic:
             return None
-        return self.end - self.position
+        # __post_init__ requires END for symbolic alleles.
+        return cast(int, self.end) - self.position
 
-    def as_tuple(self):
+    def as_tuple(self) -> tuple[str, int, str, str, int | None]:
         return self.ac, self.position, self.ref, self.alt, self.end
 
-    def format(self):
+    def format(self) -> str:
         if self.is_symbolic:
             return f"{self.ac}:{self.position}-{self.end} {self.alt}"
         return f"{self.ac}:{self.position} {self.ref}>{self.alt}"
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.format()
 
 
@@ -136,14 +143,14 @@ def _common_prefix_len(a: str, b: str) -> int:
 class Babelfish:
     def __init__(
         self,
-        hdp,
-        assembly_name,
-        symbolic_alt_min_length=None,
-        normalize_max_length=None,
+        hdp: Interface,
+        assembly_name: str,
+        symbolic_alt_min_length: int | None = None,
+        normalize_max_length: int | None = None,
         *,
-        vcf_version=DEFAULT_VCF_VERSION,
-        chrom_style="name",
-    ):
+        vcf_version: str = DEFAULT_VCF_VERSION,
+        chrom_style: str = "name",
+    ) -> None:
         """symbolic_alt_min_length: a del, dup or inv spanning at least this many bases is
         written to and read from VCF as a symbolic allele (<DEL>, <DUP>, <INV>), and smaller
         symbolic alleles are read as explicit sequence. Structural variants are conventionally
@@ -198,7 +205,7 @@ class Babelfish:
         # We need to accept accessions as chromosome names, so add them pointing at themselves
         self.name_to_ac_map.update({ac: ac for ac in self.name_to_ac_map.values()})
 
-    def hgvs_to_vcf(self, var_g):
+    def hgvs_to_vcf(self, var_g: SequenceVariant) -> tuple[str, int, str, str, str]:
         """**EXPERIMENTAL**
 
         converts a single hgvs allele to (chr, pos, ref, alt, type) using
@@ -210,7 +217,7 @@ class Babelfish:
         vc, typ = self._hgvs_to_vcf(var_g)
         return self.vcf_chrom(vc), vc.position, vc.ref, vc.alt, typ
 
-    def hgvs_to_vcf_coordinate(self, var_g):
+    def hgvs_to_vcf_coordinate(self, var_g: SequenceVariant) -> VCFCoordinate:
         """**EXPERIMENTAL**
 
         converts a single hgvs allele to a VCFCoordinate. A del, dup or inv of at least
@@ -219,23 +226,32 @@ class Babelfish:
         vc, _ = self._hgvs_to_vcf(var_g)
         return vc
 
-    def vcf_chrom(self, vc):
+    def vcf_chrom(self, vc: VCFCoordinate) -> str:
         """VCF CHROM for a VCFCoordinate in this Babelfish's chrom_style (see __init__)"""
         if self.chrom_style == "accession":
             return vc.ac
         return self.ac_to_name_map[vc.ac]
 
-    def vcf_info(self, vc):
+    def vcf_info(self, vc: VCFCoordinate) -> dict[str, str | int | None]:
         """VCF INFO fields a symbolic allele needs (SVTYPE, SVLEN, END), empty otherwise.
         A deletion's SVLEN is negative before vcf_version 4.4"""
         if not vc.is_symbolic:
             return {}
         svlen = vc.svlen
         if vc.alt.upper() == SYMBOLIC_DEL and _check_vcf_version(self.vcf_version) < (4, 4):
-            svlen = -svlen
+            svlen = -cast(int, svlen)
         return {"SVTYPE": vc.alt.strip("<>"), "SVLEN": svlen, "END": vc.end}
 
-    def vcf_coordinate(self, chrom, position, ref, alt, *, end=None, svlen=None):
+    def vcf_coordinate(
+        self,
+        chrom: str,
+        position: int,
+        ref: str,
+        alt: str,
+        *,
+        end: int | None = None,
+        svlen: int | None = None,
+    ) -> VCFCoordinate:
         """VCFCoordinate from a VCF record. chrom is a chromosome name or accession. Symbolic
         alleles <DEL>, <DUP> and <INV> require end (VCF INFO END - the last base affected) or
         svlen (VCF INFO SVLEN, of either sign)"""
@@ -244,7 +260,7 @@ class Babelfish:
             return VCFCoordinate.from_svlen(ac, position, ref, alt, svlen)
         return VCFCoordinate(ac, position, ref, alt, end=end)
 
-    def _hgvs_to_vcf(self, var_g):
+    def _hgvs_to_vcf(self, var_g: SequenceVariant) -> tuple[VCFCoordinate, str]:
         """(VCFCoordinate, HGVS edit type)"""
         if var_g.type != "g":
             msg = f"Expected g. variant, got {var_g}"
@@ -259,7 +275,7 @@ class Babelfish:
             return self._hgvs_to_vcf_symbolic(vleft)
         return self._hgvs_to_vcf_explicit(vleft)
 
-    def _hgvs_to_vcf_explicit(self, vleft):
+    def _hgvs_to_vcf_explicit(self, vleft: SequenceVariant) -> tuple[VCFCoordinate, str]:
         """(VCFCoordinate, HGVS edit type) with explicit ref/alt, for a normalized variant, or
         one too big to normalize at the start of the sequence"""
         # We are taking the inner interval, but plan on implementing INFO fields in issue #788
@@ -269,14 +285,14 @@ class Babelfish:
         if typ == "dup":
             if start_i == 0:
                 # The copy is inserted before the original
-                copy = self.hdp.get_seq(vleft.ac, 0, end_i)
-                return self._vcf_padded_after(vleft.ac, 0, 0, copy), typ
+                copy = self.hdp.get_seq(vleft.require_ac(), 0, end_i)
+                return self._vcf_padded_after(vleft.require_ac(), 0, 0, copy), typ
             start_i -= 1
-            alt = self.hdp.get_seq(vleft.ac, start_i, end_i)
+            alt = self.hdp.get_seq(vleft.require_ac(), start_i, end_i)
             ref = alt[0]
         elif typ == "inv":
             # Unnormalized (see _hgvs_to_vcf_symbolic) an inv may have no ref
-            ref = vleft.posedit.edit.ref or self.hdp.get_seq(vleft.ac, start_i, end_i)
+            ref = vleft.posedit.edit.ref or self.hdp.get_seq(vleft.require_ac(), start_i, end_i)
             alt = reverse_complement(ref)
         else:
             alt = vleft.posedit.edit.alt or ""
@@ -288,18 +304,18 @@ class Babelfish:
                     end_i -= 1
                 elif start_i == 0:
                     # A del at position 1. An ins can't be before position 1 (validated)
-                    return self._vcf_padded_after(vleft.ac, start_i, end_i, alt), typ
+                    return self._vcf_padded_after(vleft.require_ac(), start_i, end_i, alt), typ
                 # Left anchored
                 start_i -= 1
-                ref = self.hdp.get_seq(vleft.ac, start_i, end_i)
+                ref = self.hdp.get_seq(vleft.require_ac(), start_i, end_i)
                 alt = ref[0] + alt
             else:
                 ref = vleft.posedit.edit.ref
                 if ref == alt:
                     alt = "."
-        return VCFCoordinate(vleft.ac, start_i + 1, ref, alt), typ
+        return VCFCoordinate(vleft.require_ac(), start_i + 1, ref, alt), typ
 
-    def _vcf_padded_after(self, ac, start_i, end_i, alt):
+    def _vcf_padded_after(self, ac: str, start_i: int, end_i: int, alt: str) -> VCFCoordinate:
         """VCFCoordinate replacing start_i:end_i with alt at the start of the sequence, which
         VCF pads with the base after rather than the base before"""
         ref = self.hdp.get_seq(ac, start_i, end_i + 1)
@@ -309,7 +325,7 @@ class Babelfish:
         return VCFCoordinate(ac, start_i + 1, ref, alt + ref[-1])
 
     @staticmethod
-    def symbolic_alt_length(var_g):
+    def symbolic_alt_length(var_g: SequenceVariant) -> int | None:
         """Length of a del, dup or inv (ie that can be represented as a symbolic allele),
         otherwise None. Also None when an explicit sequence doesn't fit the interval, which
         the validator rejects (see _hgvs_to_vcf)."""
@@ -322,15 +338,15 @@ class Babelfish:
             return None
         return length
 
-    def _is_symbolic_length(self, length):
+    def _is_symbolic_length(self, length: int | None) -> bool:
         min_length = self.symbolic_alt_min_length
         return length is not None and min_length is not None and length >= min_length
 
-    def _too_big_to_normalize(self, length):
+    def _too_big_to_normalize(self, length: int | None) -> bool:
         max_length = self.normalize_max_length
         return length is not None and max_length is not None and length >= max_length
 
-    def _hgvs_to_vcf_symbolic(self, var_g):
+    def _hgvs_to_vcf_symbolic(self, var_g: SequenceVariant) -> tuple[VCFCoordinate, str]:
         start_i, end_i = get_start_end_interbase(var_g.posedit.pos, outer_confidence=False)
         typ = var_g.posedit.edit.type
         padding_i = start_i - 1  # The base before the variant
@@ -345,17 +361,28 @@ class Babelfish:
                 )
                 raise ValueError(msg)
             return self._hgvs_to_vcf_explicit(var_g)
-        ref = self.hdp.get_seq(var_g.ac, padding_i, start_i)
-        return VCFCoordinate(var_g.ac, padding_i + 1, ref, SYMBOLIC_ALTS[typ], end=end_i), typ
+        ref = self.hdp.get_seq(var_g.require_ac(), padding_i, start_i)
+        return VCFCoordinate(
+            var_g.require_ac(), padding_i + 1, ref, SYMBOLIC_ALTS[typ], end=end_i
+        ), typ
 
-    def vcf_to_g_hgvs(self, chrom, position, ref, alt, *, end=None, svlen=None):
+    def vcf_to_g_hgvs(
+        self,
+        chrom: str,
+        position: int,
+        ref: str,
+        alt: str,
+        *,
+        end: int | None = None,
+        svlen: int | None = None,
+    ) -> SequenceVariant:
         """chrom is a chromosome name or accession. Symbolic alleles <DEL>, <DUP> and <INV>
         require end (VCF INFO END - the last base affected) or svlen (VCF INFO SVLEN).
         See vcf_coordinate_to_g_hgvs"""
         vc = self.vcf_coordinate(chrom, position, ref, alt, end=end, svlen=svlen)
         return self.vcf_coordinate_to_g_hgvs(vc)
 
-    def vcf_coordinate_to_g_hgvs(self, vc):
+    def vcf_coordinate_to_g_hgvs(self, vc: VCFCoordinate) -> SequenceVariant:
         """With symbolic_alt_min_length set (see __init__), symbolic alleles below
         normalize_max_length are expanded to explicit sequence and normalized, and explicit
         del, dup or inv at or above it are read as symbolic without normalizing, so each
@@ -370,12 +397,14 @@ class Babelfish:
         if vc.is_symbolic:
             self._check_symbolic_alt(vc.alt)
             if self.symbolic_alt_min_length is None or self._too_big_to_normalize(vc.svlen):
-                return self._symbolic_g_hgvs(ac, vc.alt, vc.position + 1, vc.end)
+                return self._symbolic_g_hgvs(ac, vc.alt, vc.position + 1, cast(int, vc.end))
             vc = self.vcf_coordinate_as_explicit(vc)
         elif self.normalize_max_length is not None:
             symbolic = self.vcf_coordinate_as_symbolic(vc, min_length=self.normalize_max_length)
             if symbolic.is_symbolic:
-                return self._symbolic_g_hgvs(ac, symbolic.alt, symbolic.position + 1, symbolic.end)
+                return self._symbolic_g_hgvs(
+                    ac, symbolic.alt, symbolic.position + 1, cast(int, symbolic.end)
+                )
 
         n = Normalizer(self.hdp)
         var_g = n.normalize(self._explicit_vcf_to_g_hgvs(ac, vc.position, vc.ref, vc.alt))
@@ -387,7 +416,7 @@ class Babelfish:
         return var_g
 
     @staticmethod
-    def _explicit_vcf_to_g_hgvs(ac, position, ref, alt):
+    def _explicit_vcf_to_g_hgvs(ac: str, position: int, ref: str, alt: str) -> SequenceVariant:
         """Unnormalized g. variant for an explicit (non-symbolic) uppercase ref/alt"""
         if ref != alt:
             # Strip common prefix
@@ -422,7 +451,7 @@ class Babelfish:
             ),
         )
 
-    def vcf_coordinate_as_explicit(self, vc):
+    def vcf_coordinate_as_explicit(self, vc: VCFCoordinate) -> VCFCoordinate:
         """Explicit ref/alt for a symbolic <DEL>, <DUP> or <INV>, otherwise vc. Not normalized"""
         if not vc.is_symbolic:
             return vc
@@ -438,7 +467,9 @@ class Babelfish:
         inverted = seq[1:]
         return VCFCoordinate(vc.ac, vc.position + 1, inverted, reverse_complement(inverted))
 
-    def vcf_coordinate_as_symbolic(self, vc, min_length=None):
+    def vcf_coordinate_as_symbolic(
+        self, vc: VCFCoordinate, min_length: int | None = None
+    ) -> VCFCoordinate:
         """<DEL>, <DUP> or <INV> for an explicit del, dup or inv of at least min_length
         (default symbolic_alt_min_length) bases, otherwise vc. Not normalized"""
         if min_length is None:
@@ -470,7 +501,7 @@ class Babelfish:
             )
         return vc
 
-    def _insertion_as_symbolic_dup(self, vc):
+    def _insertion_as_symbolic_dup(self, vc: VCFCoordinate) -> VCFCoordinate | None:
         """<DUP> if the inserted sequence duplicates the bases either side, otherwise None"""
         ac, position = vc.ac, vc.position
         inserted = vc.alt[1:].upper()
@@ -491,13 +522,13 @@ class Babelfish:
         return None
 
     @staticmethod
-    def _check_symbolic_alt(alt):
+    def _check_symbolic_alt(alt: str) -> None:
         if alt not in SYMBOLIC_ALT_EDITS:
             msg = f"Unsupported symbolic allele {alt}"
             raise ValueError(msg)
 
     @staticmethod
-    def _symbolic_g_hgvs(ac, alt, start, end):
+    def _symbolic_g_hgvs(ac: str, alt: str, start: int, end: int) -> SequenceVariant:
         """g. del, dup or inv of start_end (1-based) without its sequence, from a symbolic alt"""
         edit = SYMBOLIC_ALT_EDITS[alt](ref="", uncertain=False)
         return SequenceVariant(

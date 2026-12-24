@@ -59,6 +59,7 @@ _logger = logging.getLogger(__name__)
 
 
 _is_released_version = False
+__version__: str | None
 try:
     __version__ = metadata.version("hgvs")
     # TODO: match other valid release tags, like .post\d+

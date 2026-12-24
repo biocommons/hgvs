@@ -1,5 +1,7 @@
 """A class to manage conversion of SequenceVariants to repeat representation"""
 
+from __future__ import annotations
+
 import re
 from dataclasses import dataclass
 
@@ -20,8 +22,8 @@ class RepeatAnalyser:
         self.is_repeat = False
         self.repeat_units_ref = None
         self.repeat_units_alt = None
-        self.ref_str = fs.ref
-        self.alt_str = fs.alt
+        self.ref_str: str | None = fs.ref
+        self.alt_str: str | None = fs.alt
         self.reverse = reverse
 
         # protect from too large sequences getting analyzed.
@@ -66,10 +68,10 @@ class RepeatAnalyser:
         self.ref_str = ref_repeat
         self.alt_str = alt_repeat
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"{self.ref_str}>{self.alt_str}"
 
-    def _get_longest_repeat_unit(self, repeat_units: list[RepeatUnit]) -> RepeatUnit:
+    def _get_longest_repeat_unit(self, repeat_units: list[RepeatUnit]) -> RepeatUnit | None:
         lru = None
         for ru in repeat_units:
             if not lru:
@@ -201,7 +203,7 @@ def get_repeat_str(
     primary_repeat_unit: list[RepeatUnit],
     other_repeat_unit: list[RepeatUnit],
     reverse: bool = False,
-) -> str:
+) -> str | None:
     if len(primary_repeat_unit) == 0 and len(other_repeat_unit) == 0:
         return None
 

@@ -1,5 +1,7 @@
 """provides sequencing fetching from NCBI and Ensembl"""
 
+from __future__ import annotations
+
 import logging
 import os
 
@@ -23,7 +25,7 @@ class SeqFetcher:
 
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         # If HGVS_SEQREPO_DIR is defined, we use seqrepo for *all* sequences.
         # If HGVS_SEQREPO_URL is defined, use instance of seqrepo-rest-service for *all* sequences.
         #   (see https://github.com/biocommons/seqrepo-rest-service for more info)
@@ -35,7 +37,9 @@ class SeqFetcher:
 
             self.sr = SeqRepo(seqrepo_dir)
 
-            def _fetch_seq_seqrepo(ac, start_i=None, end_i=None):
+            def _fetch_seq_seqrepo(
+                ac: str, start_i: int | None = None, end_i: int | None = None
+            ) -> str:
                 return self.sr.fetch(ac, start_i, end_i)
 
             self.fetcher = _fetch_seq_seqrepo
@@ -54,7 +58,7 @@ class SeqFetcher:
             self.source = "bioutils.seqfetcher (network fetching)"
         _logger.info("Fetching sequences with %s", self.source)
 
-    def fetch_seq(self, ac, start_i=None, end_i=None):
+    def fetch_seq(self, ac: str, start_i: int | None = None, end_i: int | None = None) -> str:
         try:
             return self.fetcher(ac, start_i, end_i)
         except Exception as ex:

@@ -1,7 +1,9 @@
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 
 from hgvs.pretty.console.constants import ENDC, TPURPLE, TYELLOW
-from hgvs.pretty.models import PrettyConfig
+from hgvs.pretty.models import PrettyConfig, VariantData
 
 
 def colorize_hgvs(hgvs_str: str) -> str:
@@ -28,18 +30,22 @@ class BasicRenderer(ABC):
     Methods:
         legend():
             Abstract method to generate a legend for the rendered object.
-        display():
+        display(data):
             Abstract method to display the rendered object.
     """
 
-    def __init__(self, config: PrettyConfig, orientation: int):
+    def __init__(self, config: PrettyConfig, orientation: int) -> None:
         self.config = config
         self.orientation = orientation
 
     @abstractmethod
-    def legend(self):
+    def legend(self) -> str:
         pass
 
     @abstractmethod
-    def display(self):
-        pass
+    def display(self, data: VariantData) -> str:
+        """Render one line of the variant display.
+
+        :param data: Compiled positions and sequence details.
+        :return: Text for this renderer's line.
+        """

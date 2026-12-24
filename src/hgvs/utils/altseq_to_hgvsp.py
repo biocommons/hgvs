@@ -4,6 +4,10 @@ Used in hgvsc to hgvsp conversion.
 
 """
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
 import hgvs
 
 from ..edit import AAExt, AAFs, AARefAlt, AASub, Dup
@@ -11,11 +15,16 @@ from ..exceptions import HGVSError
 from ..location import AAPosition, Interval
 from ..posedit import PosEdit
 
+if TYPE_CHECKING:
+    from hgvs.sequencevariant import SequenceVariant
+    from hgvs.utils.altseqbuilder import AltTranscriptData
+    from hgvs.utils.reftranscriptdata import RefTranscriptData
+
 DBG = False
 
 
 class AltSeqToHgvsp:
-    def __init__(self, ref_data, alt_data):
+    def __init__(self, ref_data: RefTranscriptData, alt_data: AltTranscriptData) -> None:
         """Constructor
 
         :param ref_data: reference transcript record
@@ -47,13 +56,14 @@ class AltSeqToHgvsp:
             print(self._ref_data.transcript_sequence)
             print(self._alt_data.transcript_sequence)
 
-    def build_hgvsp(self):
+    def build_hgvsp(self) -> SequenceVariant:
         """Compare two amino acid sequences; generate an hgvs tag from the output
 
         :return list of variants in sequence order
         :rtype list of dict
         """
 
+        start: int | str | None
         variants = []
 
         if not self._is_ambiguous and len(self._alt_seq) > 0:
@@ -61,6 +71,9 @@ class AltSeqToHgvsp:
             if self._ref_seq == self._alt_seq:
                 # Silent p. variant
                 start = self._alt_data.variant_start_aa
+                if start is None:
+                    msg = "Missing amino acid start position"
+                    raise HGVSError(msg)
                 if start - 1 < len(self._ref_seq):
                     deletion = self._ref_seq[start - 1]
                     insertion = deletion
@@ -87,6 +100,9 @@ class AltSeqToHgvsp:
 
             if do_delins:
                 if self._describe_as_fs:
+                    if self._alt_data.variant_start_aa is None:
+                        msg = "Missing amino acid start position"
+                        raise HGVSError(msg)
                     start = self._alt_data.variant_start_aa - 1
                     while self._ref_seq[start] == self._alt_seq[start]:
                         start += 1
@@ -96,6 +112,9 @@ class AltSeqToHgvsp:
 
                 else:  # non-frameshifting delins or dup
                     # get size diff from diff in ref/alt lengths
+                    if self._alt_data.variant_start_aa is None:
+                        msg = "Missing amino acid start position"
+                        raise HGVSError(msg)
                     start = self._alt_data.variant_start_aa - 1
                     delta = len(self._alt_seq) - len(self._ref_seq)
                     start_max = min(len(self._ref_seq), len(self._alt_seq))
@@ -178,7 +197,7 @@ class AltSeqToHgvsp:
     # internal methods
     #
 
-    def _convert_to_sequence_variants(self, variant, acc):
+    def _convert_to_sequence_variants(self, variant: dict[str, Any], acc: str) -> SequenceVariant:
         """Convert AA variant to an hgvs representation
 
         :param variant: contains start, del, and ins
@@ -188,13 +207,15 @@ class AltSeqToHgvsp:
         :return hgvs string
         :rtype str
         """
+        ref: str | None
+        alt: str | None
         start = variant["start"]
         insertion = "".join(variant["ins"])
         deletion = "".join(variant["del"])
 
         # defaults
         is_dup = False  # assume not dup
-        fsext_len = None  # fs or ext length
+        fsext_len: int | str | None = None  # fs or ext length
         is_sub = False
         is_ext = False
 
@@ -273,6 +294,9 @@ class AltSeqToHgvsp:
             is_dup, dup_start = self._check_if_ins_is_dup(start, insertion)
 
             if is_dup:  # duplication
+                if dup_start is None:
+                    msg = "Missing amino acid start position"
+                    raise HGVSError(msg)
                 dup_end = dup_start + len(insertion) - 1
                 aa_start = AAPosition(base=dup_start, aa=insertion[0])
                 aa_end = AAPosition(base=dup_end, aa=insertion[-1])
@@ -307,7 +331,7 @@ class AltSeqToHgvsp:
 
         return var_p
 
-    def _is_stop_lost(self):
+    def _is_stop_lost(self) -> bool:
         """Whether an in-frame variant loses the reference stop codon and extends the protein
 
         True when translation of the alt transcript ends at a stop codon downstream of
@@ -325,10 +349,13 @@ class AltSeqToHgvsp:
             return False
         # 1-based transcript position of the last base of the stop codon that ends the
         # alt protein; cds_stop is where the reference stop codon ends in the alt transcript
+        if self._alt_data.cds_start is None or self._alt_data.cds_stop is None:
+            msg = "Cannot determine stop loss without coding sequence boundaries"
+            raise HGVSError(msg)
         alt_stop_end = self._alt_data.cds_start - 1 + 3 * len(self._alt_seq)
         return alt_stop_end > self._alt_data.cds_stop
 
-    def _check_if_ins_is_dup(self, start, insertion):
+    def _check_if_ins_is_dup(self, start: int, insertion: str) -> tuple[bool, int | None]:
         """Helper to identify an insertion as a duplicate
 
         :param start: 1-based insertion start
@@ -351,22 +378,24 @@ class AltSeqToHgvsp:
 
     def _create_variant(
         self,
-        start,
-        end,
-        ref,
-        alt,
+        start: AAPosition | None,
+        end: AAPosition | None,
+        ref: str | None,
+        alt: str | None,
         *,
-        fsext_len=None,
-        is_dup=False,
-        acc=None,
-        is_ambiguous=False,
-        is_sub=False,
-        is_ext=False,
-        is_no_protein=False,
-        is_init_met=False,
-    ):
+        fsext_len: int | str | None = None,
+        is_dup: bool = False,
+        acc: str | None = None,
+        is_ambiguous: bool = False,
+        is_sub: bool = False,
+        is_ext: bool = False,
+        is_no_protein: bool = False,
+        is_init_met: bool = False,
+    ) -> SequenceVariant:
         """Creates a SequenceVariant object"""
 
+        posedit: AARefAlt | PosEdit | None
+        edit: str | AARefAlt | AAExt | AAFs | Dup
         if is_init_met:
             posedit = AARefAlt(ref=ref, alt=alt, init_met=True)
         elif is_ambiguous:
