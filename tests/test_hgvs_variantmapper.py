@@ -68,6 +68,19 @@ class Test_VariantMapper_Exceptions(unittest.TestCase):
                 var_p = self.vm.c_to_p(self.hp.parse_hgvs_variant(hgvs_c))
                 assert str(var_p) == expected
 
+    def test_c_to_p_deletion_through_transcript_end_is_unknown(self):
+        """A deletion from the stop codon, or from a residue before it, through the last
+        base of the transcript leaves no stop codon to translate to (#1005)."""
+        cases = [
+            ("NM_000518.5:c.442_*134del", "NP_000509.1:p.?"),
+            ("NM_000518.5:c.439_*134del", "NP_000509.1:p.?"),
+            ("NM_005356.5:c.1528_*449del", "NP_005347.3:p.?"),
+        ]
+        for hgvs_c, expected in cases:
+            with self.subTest(hgvs_c=hgvs_c):
+                var_p = self.vm.c_to_p(self.hp.parse_hgvs_variant(hgvs_c))
+                assert str(var_p) == expected
+
     def test_gcrp_invalid_input_type(self):
         hgvs_g = "NC_000007.13:g.36561662C>T"
         hgvs_c = "NM_001637.3:c.1582G>A"
