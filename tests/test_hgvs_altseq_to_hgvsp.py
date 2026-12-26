@@ -47,3 +47,21 @@ def test_frameshifting_edit_is_fs_only_when_protein_changes(
     """An edit flagged as frame-shifting at the nucleotide level is described as ``fs``
     whenever the protein changes (#1002), and as silent when it does not (#960)."""
     assert _build(ref_aa, alt_aa, variant_start_aa=variant_start_aa, is_frameshift=True) == expected
+
+
+@pytest.mark.parametrize(
+    ("ref_aa", "alt_aa", "variant_start_aa"),
+    [
+        # only the stop codon is deleted
+        ("MKLVA*", "MKLVA", 6),
+        # the last residue is deleted along with the stop codon
+        ("MKLVA*", "MKLV", 5),
+        # the scan starts on unchanged residues and reaches the end of the alt protein
+        ("MKLVA*", "MKLV", 3),
+    ],
+)
+def test_frameshifting_edit_leaving_stopless_prefix_is_unknown(ref_aa, alt_aa, variant_start_aa):
+    """A deletion running to the end of the transcript can leave a reference prefix
+    with no stop codon: the new C-terminus cannot be predicted (#1005)."""
+    result = _build(ref_aa, alt_aa, variant_start_aa=variant_start_aa, is_frameshift=True)
+    assert result == "NP_TEST.1:p.?"

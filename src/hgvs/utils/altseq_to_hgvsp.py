@@ -88,7 +88,8 @@ class AltSeqToHgvsp:
             if do_delins:
                 if self._describe_as_fs:
                     start = self._alt_data.variant_start_aa - 1
-                    while self._ref_seq[start] == self._alt_seq[start]:
+                    start_max = min(len(self._ref_seq), len(self._alt_seq))
+                    while start < start_max and self._ref_seq[start] == self._alt_seq[start]:
                         start += 1
                     insertion = list(self._alt_seq[start:])
                     deletion = list(self._ref_seq[start:])
@@ -226,6 +227,10 @@ class AltSeqToHgvsp:
             is_ext = True
 
         elif self._describe_as_fs:  # frameshift
+            if not insertion:
+                # the alt protein is a prefix of the reference with no stop codon (the
+                # transcript ends there), so the new C-terminus cannot be predicted
+                return self._create_variant(None, None, "", "", acc=acc, is_ambiguous=True)
             aa_start = aa_end = AAPosition(base=start, aa=deletion[0])
             ref = ""
 
