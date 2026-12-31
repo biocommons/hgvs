@@ -717,40 +717,42 @@ class VariantMapper:
         return seq
 
     def _variant_spans_i_segment(self, mapper, var_g):
-        """Return True if var_g straddles a normal-to-I-segment boundary in the CIGAR.
+        """Return True if var_g ends immediately before an I-segment in the CIGAR.
 
-        I-segments are genomic positions with no transcript equivalent. The fix is needed
-        only when the variant spans *across* an I-segment boundary (one endpoint in a matching
-        "=" region, the other landing in an I-segment). When the entire variant lies within an
-        I-segment, the existing uncertain-path logic handles it correctly.
+        I-segments are genomic positions with no transcript equivalent. An edit right before
+        one may cancel with it, so the transcript edit has to be rebuilt from sequence.
+
+        A variant with its first or last base on an I-segment returns False, whether or not
+        both are on the same segment. Rebuilding drops the I-segment bases the variant leaves
+        behind; the uncertain-path logic replaces the flanking transcript bases with the
+        altered genomic sequence, which keeps them.
+
+        Insertions always return False. Their interval names the flanking bases rather than
+        bases they change, so they cannot straddle an I-segment; the uncertain-path logic
+        already adds any flanking I-segment bases to the inserted sequence.
         """
+        if var_g.posedit.edit.type == "ins":
+            return False
+
         gc_offset = mapper.gc_offset
         ref_pos = mapper.cigarmapper.ref_pos
         cigar_op = mapper.cigarmapper.cigar_op
         # Guard: partially uncertain variants may have Interval positions without .base
         try:
             start_offset = var_g.posedit.pos.start.base - 1 - gc_offset
-            end_offset = var_g.posedit.pos.end.base - gc_offset
+            last_offset = var_g.posedit.pos.end.base - 1 - gc_offset
         except AttributeError:
             return False
 
-        # Determine the CIGAR op at each endpoint
-        start_op = end_op = None
-        for i, op in enumerate(cigar_op):
-            if start_op is None and start_offset < ref_pos[i + 1]:
-                start_op = op
-            if end_op is None and end_offset < ref_pos[i + 1]:
-                end_op = op
-            if start_op is not None and end_op is not None:
-                break
+        segments = list(zip(cigar_op, ref_pos[1:], strict=True))
 
-        # If either endpoint falls outside the alignment, we can't determine the op
-        if start_op is None or end_op is None:
+        def cigar_op_at(offset):
+            """Return the CIGAR op at a 0-based genomic offset, or None past the alignment."""
+            return next((op for op, end in segments if offset < end), None)
+
+        if "I" in (cigar_op_at(start_offset), cigar_op_at(last_offset)):
             return False
-
-        # Apply fix only when at least one endpoint is in "I" and at least one is not
-        ops = {start_op, end_op}
-        return "I" in ops and ops != {"I"}
+        return cigar_op_at(last_offset + 1) == "I"
 
     def _expand_pos_g_for_adjacent_gap(self, mapper, var_g):
         """Return a copy of var_g.posedit.pos expanded to include any adjacent I-segment.
