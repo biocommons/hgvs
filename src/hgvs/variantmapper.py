@@ -256,9 +256,7 @@ class VariantMapper:
         if not pos_g.uncertain:
             edit_g = self._convert_edit_check_strand(mapper.strand, var_n.posedit.edit)
             if edit_g.type == "ins" and pos_g.end - pos_g.start > 1:
-                pos_g.start.base += 1
-                pos_g.end.base -= 1
-                edit_g.ref = ""
+                self._adjust_split_insertion(mapper, pos_g, edit_g)
         else:
             # variant at alignment gap
             pos_n = mapper.g_to_n(pos_g)
@@ -372,9 +370,7 @@ class VariantMapper:
         if not pos_g.uncertain:
             edit_g = self._convert_edit_check_strand(mapper.strand, var_c.posedit.edit)
             if edit_g.type == "ins" and pos_g.end - pos_g.start > 1:
-                pos_g.start.base += 1
-                pos_g.end.base -= 1
-                edit_g.ref = ""
+                self._adjust_split_insertion(mapper, pos_g, edit_g)
         else:
             # variant at alignment gap
             var_n = copy.deepcopy(var_c)
@@ -684,6 +680,36 @@ class VariantMapper:
             msg = "Only NARefAlt/Dup/Inv types are currently implemented"
             raise NotImplementedError(msg)
         return edit_out
+
+    @staticmethod
+    def _adjust_split_insertion(mapper, pos_g, edit_g):
+        """Update pos_g and edit_g (in-place) for a transcript insertion whose flanking
+        bases are not adjacent on the genome.
+
+        At an exon-exon junction, an intron separates the flanking bases. The insertion goes
+        at the end of the upstream exon, because the normalizer shifts insertions 3' up to
+        the end of their exon.
+
+        Otherwise, the genomic bases in between are missing from the transcript, and the
+        inserted sequence replaces them. An inserted sequence that is longer than twice the
+        intron also replaces the intron, because it can start and end with the intron. NCBI
+        names a duplication that spans an intron in this way.
+        """
+        ref_pos = mapper.cigarmapper.ref_pos
+        start = pos_g.start.base - mapper.gc_offset
+        end = pos_g.end.base - mapper.gc_offset
+        if any(
+            op == "N" and start <= ref_pos[i] < end
+            for i, op in enumerate(mapper.cigarmapper.cigar_op)
+        ) and len(edit_g.alt) <= 2 * (end - start - 1):
+            if mapper.strand == 1:
+                pos_g.end.base = pos_g.start.base + 1
+            else:
+                pos_g.start.base = pos_g.end.base - 1
+        else:
+            pos_g.start.base += 1
+            pos_g.end.base -= 1
+            edit_g.ref = ""
 
     def _get_altered_sequence(self, strand, interval, var):
         seq = list(self.hdp.get_seq(var.ac, interval.start.base - 1, interval.end.base))

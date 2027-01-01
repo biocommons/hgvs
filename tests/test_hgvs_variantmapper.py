@@ -152,6 +152,22 @@ class Test_VariantMapper_Exceptions(unittest.TestCase):
         var_p = self.vm.c_to_p(var_c)
         self.assertEqual(str(var_p), "NP_004976.2:p.?")
 
+    def test_map_of_ins_at_exon_junction_keeps_intron(self):
+        intron = self.vm.hdp.get_seq("NC_000017.10", 29562790, 29562935)
+        cases = [
+            ("NM_000267.3:c.3870_3871insCCC", "NC_000017.10:g.29562790_29562791insCCC"),
+            ("NM_000535.5:n.890_891insAAATA", "NC_000007.13:g.6036956_6036957insTATTT"),
+            # NCBI names a duplication that spans the intron in this way.
+            (
+                f"NM_000267.3:c.3870_3871ins{intron}C{intron}",
+                f"NC_000017.10:g.29562791_29562935delins{intron}C{intron}",
+            ),
+        ]
+        for hgvs_t, hgvs_g in cases:
+            with self.subTest(hgvs_t=hgvs_t):
+                var_g = self.vm.t_to_g(self.hp.parse_hgvs_variant(hgvs_t), hgvs_g.split(":")[0])
+                assert str(var_g) == hgvs_g
+
     def test_map_of_dup_three_prime_utr(self):
         hgvs_c = "NM_153223.3:c.2959_*1dup"
         var_c = self.hp.parse_hgvs_variant(hgvs_c)
