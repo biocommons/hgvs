@@ -60,7 +60,7 @@ class AltSeqToHgvsp:
             do_delins = True
             if self._ref_seq == self._alt_seq:
                 # Silent p. variant
-                start = self._alt_data.variant_start_aa
+                start = self._silent_variant_start()
                 if start - 1 < len(self._ref_seq):
                     deletion = self._ref_seq[start - 1]
                     insertion = deletion
@@ -211,7 +211,7 @@ class AltSeqToHgvsp:
             aa_start = aa_end = AAPosition(base=start, aa=deletion[0])
             ref = ""
 
-        elif start == len(self._ref_seq):  # extension
+        elif start == len(self._ref_seq) and insertion != deletion:  # extension
             if not insertion:
                 # the stop codon is lost but the transcript ends there (e.g. a stop codon
                 # completed by the poly(A) tail), so the new C-terminus cannot be predicted
@@ -306,6 +306,30 @@ class AltSeqToHgvsp:
         )
 
         return var_p
+
+    def _silent_variant_start(self):
+        """Position of the residue that names a variant that leaves the protein unchanged
+
+        This is the first codon that differs between the reference and alt transcripts,
+        so that it does not depend on how the variant is spelled (#977). If only bases
+        after the stop codon differ, it is the stop codon. Otherwise (e.g. ``c.4=``, or a
+        delins across the start of the CDS that only changes the 5'UTR), it is the
+        position of the variant.
+
+        :return 1-based amino acid position
+        :rtype int
+        """
+        ref_tx = self._ref_data.transcript_sequence
+        alt_tx = self._alt_data.transcript_sequence
+        if ref_tx != alt_tx:
+            for i in range(len(self._ref_seq)):
+                offset = self._ref_data.cds_start - 1 + 3 * i
+                if ref_tx[offset : offset + 3] != alt_tx[offset : offset + 3]:
+                    return i + 1
+            cds_end = self._ref_data.cds_start - 1 + 3 * len(self._ref_seq)
+            if self._ref_seq.endswith("*") and ref_tx[:cds_end] == alt_tx[:cds_end]:
+                return len(self._ref_seq)
+        return self._alt_data.variant_start_aa
 
     def _is_stop_lost(self):
         """Whether an in-frame variant loses the reference stop codon and extends the protein

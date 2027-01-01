@@ -35,12 +35,14 @@ class Test_VariantMapper_Exceptions(unittest.TestCase):
     def test_c_to_p_unchanged_protein_is_not_frameshift(self):
         """Indels whose length is not a multiple of 3 but that rebuild the
         displaced codons and the stop codon in place leave the protein
-        unchanged, so they must not be described as frameshifts (#960)."""
+        unchanged, so they must not be described as frameshifts (#960). A silent
+        description names the first changed codon, or the stop codon if no codon
+        through the stop changes (#977)."""
         cases = [
             # insertion re-creating the last codons and the stop from downstream reference bases
-            ("NM_000206.3:c.1098_1099insCCTGAAA", "NP_000197.1:p.(Lys366=)"),
+            ("NM_000206.3:c.1098_1099insCCTGAAA", "NP_000197.1:p.(Ter370Ter)"),
             # deletion across the stop codon; the 3'UTR supplies an identical tail and stop
-            ("NM_005356.5:c.1524_*3del", "NP_005347.3:p.(Gln508=)"),
+            ("NM_005356.5:c.1524_*3del", "NP_005347.3:p.(Ter510Ter)"),
             # delins changing the last sense codon synonymously and restoring the stop
             ("NM_206933.4:c.15606_15608delinsTT", "NP_996816.3:p.(Leu5202=)"),
         ]
