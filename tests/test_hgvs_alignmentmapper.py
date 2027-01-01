@@ -360,6 +360,53 @@ class Test_AlignmentMapper(unittest.TestCase):
             )
 
 
+@pytest.mark.quick
+@pytest.mark.parametrize(
+    ("tx_ac", "alt_ac", "method", "var", "expected"),
+    [
+        (
+            "NM_000051.3",
+            "AC_000143.1",
+            "n_to_g",
+            "(1_2)_(12_13)",
+            "(104019183_104019184)_(104019194_104019195)",
+        ),
+        (
+            "NM_000051.3",
+            "AC_000143.1",
+            "n_to_g",
+            "1_(12_13)",
+            "104019183_(104019194_104019195)",
+        ),
+        (
+            "NM_000051.3",
+            "AC_000143.1",
+            "g_to_n",
+            "(104019183_104019184)_(104019194_104019195)",
+            "(1_2)_(12_13)",
+        ),
+        (
+            "NM_000069.2",
+            "NC_000001.10",
+            "n_to_g",
+            "(1_2)_(12_13)",
+            "(201081682_201081683)_(201081693_201081694)",
+        ),
+        (
+            "NM_000069.2",
+            "NC_000001.10",
+            "g_to_n",
+            "(201008640_201008641)_(201081682_201081683)",
+            "(12_13)_(6167_6168)",
+        ),
+    ],
+)
+def test_uncertain_range_at_first_aligned_base(hdp, parser, tx_ac, alt_ac, method, var, expected):
+    am = AlignmentMapper(hdp, tx_ac, alt_ac, "splign")
+    parse = parser.parse_n_interval if method == "n_to_g" else parser.parse_g_interval
+    assert str(getattr(am, method)(parse(var))) == expected
+
+
 if __name__ == "__main__":
     unittest.main()
 

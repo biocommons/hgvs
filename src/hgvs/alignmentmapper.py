@@ -201,7 +201,7 @@ class AlignmentMapper:
             BaseOffsetInterval: The created interval
         """
 
-        if start_pos:
+        if start_pos is not None:
             start = hgvs.location.BaseOffsetPosition(
                 base=_zbc_to_hgvs(start_pos),
                 offset=start_offset,
@@ -216,7 +216,7 @@ class AlignmentMapper:
                 uncertain=False,
             )
 
-        if end_pos:
+        if end_pos is not None:
             end = hgvs.location.BaseOffsetPosition(
                 base=_zbc_to_hgvs(end_pos),
                 offset=end_offset,
@@ -263,7 +263,7 @@ class AlignmentMapper:
         gre_end = None if not end_end.base else end_end.base - 1 - self.gc_offset
 
         # Map genomic positions to transcript positions
-        if grs_start:
+        if grs_start is not None:
             (
                 n_start_start,
                 n_start_start_offset,
@@ -286,7 +286,7 @@ class AlignmentMapper:
             n_end_start_offset,
             n_end_start_cigar,
         ) = self.cigarmapper.map_ref_to_tgt(pos=gre_start, end="start", strict_bounds=strict_bounds)
-        if gre_end:
+        if gre_end is not None:
             (
                 n_end_end,
                 n_end_end_offset,
@@ -307,8 +307,10 @@ class AlignmentMapper:
 
             # Transform positions
             n_start_start = self.tgt_len - 1 - orig_n_start_end
-            n_start_end = self.tgt_len - 1 - orig_n_start_start if orig_n_start_start else None
-            n_end_start = self.tgt_len - 1 - orig_n_end_end if orig_n_end_end else None
+            n_start_end = (
+                self.tgt_len - 1 - orig_n_start_start if orig_n_start_start is not None else None
+            )
+            n_end_start = self.tgt_len - 1 - orig_n_end_end if orig_n_end_end is not None else None
             n_end_end = self.tgt_len - 1 - orig_n_end_start
 
             # Transform offsets
@@ -762,9 +764,9 @@ class AlignmentMapper:
 
             # Transform coordinates
             frs_start = self.tgt_len - 1 - orig_frs_end
-            frs_end = self.tgt_len - 1 - orig_frs_start if orig_frs_start else None
+            frs_end = self.tgt_len - 1 - orig_frs_start if orig_frs_start is not None else None
             fre_start = self.tgt_len - 1 - orig_fre_start
-            fre_end = self.tgt_len - 1 - orig_fre_end if orig_fre_end else None
+            fre_end = self.tgt_len - 1 - orig_fre_end if orig_fre_end is not None else None
             ss_offset = orig_ss_offset
             se_offset = orig_se_offset
             es_offset = orig_es_offset
@@ -829,13 +831,13 @@ class AlignmentMapper:
             grs_start, grs_end, gre_start, gre_end = all_positions
 
         else:
-            if grs_start:
+            if grs_start is not None:
                 grs_start = grs_start + self.gc_offset + 1 + ss_offset
-            if grs_end:
+            if grs_end is not None:
                 grs_end = grs_end + self.gc_offset + 1 + se_offset
-            if gre_start:
+            if gre_start is not None:
                 gre_start = gre_start + self.gc_offset + 1 + es_offset
-            if gre_end:
+            if gre_end is not None:
                 gre_end = gre_end + self.gc_offset + 1 + ee_offset
 
         # For reverse strand, ensure start is less than or equal to end
